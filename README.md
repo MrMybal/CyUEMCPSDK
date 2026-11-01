@@ -18,8 +18,8 @@ See [provider setup](Docs/Providers.md) and [validation](Docs/Validation.md) for
 ## Release installation
 
 Download the UE4.27 or UE5 Windows ZIP from [Releases](https://github.com/MrMybal/CyUEMCPSDK/releases),
-extract it and run its `Install.ps1` with your `.uproject` path and engine version.
-The installer verifies files and refuses to overwrite existing plugins. See
+extract it and copy the `CyUEMCPSDK` and `CyUEMCP` folders into your project’s `Plugins` folder.
+For UE5, choose the `UE5.x` folder matching your engine first. No installer is needed. See
 [Compatibility and packages](Docs/Compatibility.md) for instructions and build evidence.
 The native SDK is 0.1.9; the unchanged companion bundle remains 0.1.8 with Core 0.10.1.
 

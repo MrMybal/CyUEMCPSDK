@@ -17,20 +17,18 @@ may require rebuilding from the included source. Linux/macOS packages are not su
 
 ## Install a release
 
-Extract the matching UE4 or UE5 ZIP and run:
+Close Unreal and extract the matching archive:
 
-```powershell
-./Install.ps1 -Project D:/MyProject/MyProject.uproject -Version 4.27
-# UE5 archive example:
-./Install.ps1 -Project D:/MyProject/MyProject.uproject -Version 5.3
-```
+- **UE4.27 ZIP:** copy `CyUEMCPSDK/` and `CyUEMCP/` into your project's `Plugins/` folder.
+- **UE5 ZIP:** open the matching `UE5.2/` through `UE5.8/` folder, then copy its
+  `CyUEMCPSDK/` and `CyUEMCP/` folders into your project's `Plugins/` folder.
 
-The installer verifies the payload and copies both reference plugins, with the selected
-binaries, into the project's Plugins folder. It refuses to overwrite an existing integration.
-Enable **CyUEMCP** in the Plugins window and restart. `Common/Plugins/` contains the sources
-and shared resources; `Binaries/UE<version>/` contains only that version's native binaries.
-The optional Python ZIP is stored once in each archive and is reused through the existing
-shared installation flow. Companion 0.1.8 and Core 0.10.1 remain unchanged in this native release.
+Enable **CyUEMCP** in Unreal's Plugins window and restart. No installer or command is
+needed to copy the plugins. Keep a backup before replacing an existing integration.
+Each engine folder contains complete plugins, including that engine's DLLs, sources,
+resources and root LICENCES. Resources/Release.json records its validation and hashes.
+The optional assistant still uses its internal offline-runtime setup when requested;
+its implementation resources are retained. Companion 0.1.8 and Core 0.10.1 are unchanged.
 
 MCP starts its authenticated loopback bridge with the editor. To connect an external client,
 explicitly install the offline runtime using `SetupRuntime.ps1 -Action Install` as described

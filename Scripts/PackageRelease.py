@@ -1,4 +1,4 @@
-"""Package two installable Windows releases: UE4.27 and UE5, with per-engine binaries."""
+"""Package two plugin-only Windows ZIPs: UE4.27 and UE5, ready to copy into Plugins."""
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, socket, subprocess, tempfile, zipfile
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +18,7 @@ def copy(source, target):
 def package(versions, output, validation=None):
     version = json.loads((ROOT/'Plugins/CyUEMCPSDK/CyUEMCPSDK.uplugin').read_text())['VersionName']
     commit = subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()
+    native_commit = subprocess.check_output(['git','-C',str(ROOT),'log','-1','--format=%H','--','Plugins/CyUEMCPSDK/Source','Plugins/CyUEMCP/Source'],text=True).strip()
     tracked = subprocess.check_output(['git','-C',str(ROOT),'ls-files','--cached','--others','--exclude-standard'],text=True).splitlines()
     output.mkdir(parents=True,exist_ok=True)
     archives=[]
@@ -25,58 +26,37 @@ def package(versions, output, validation=None):
         if not selected:continue
         with tempfile.TemporaryDirectory(prefix='cyue-package-') as temp:
             stage=Path(temp)
-            for name in tracked:
-                rel=Path(name)
-                if rel.parts[0]=='Plugins':
-                    if any(x in {'Binaries','Intermediate','Saved','__pycache__'} for x in rel.parts):continue
-                    copy(ROOT/rel,stage/'Common'/rel)
-                elif rel.parts[0]=='Docs':copy(ROOT/rel,stage/rel)
-            for name in ['Build.ps1','PackageRelease.py','WriteMCPConfig.ps1']:
-                copy(ROOT/'Scripts'/name,stage/'Scripts'/name)
-            copy(ROOT/'Scripts/InstallRelease.ps1',stage/'Install.ps1')
-            copy(ROOT/'LICENSE',stage/'LICENSE')
-            (stage/'README.md').write_text('''# Cy Unreal MCP SDK VERSION — FAMILY
-
-Close Unreal before installing. In PowerShell:
-
-```powershell
-./Install.ps1 -Project D:/MyProject/MyProject.uproject -Version ENGINE
-```
-
-The installer verifies files, chooses this engine's binaries and refuses to overwrite
-existing plugins. Enable CyUEMCP in Unreal and restart. For existing commercial plugin
-integrations, use Common/Plugins sources and follow Docs/UpdateExistingPlugin.md.
-The optional assistant runtime is an offline ZIP installed with explicit consent.
-External MCP setup: Docs/Compatibility.md. No global Assistant menu is enabled by default.
-
-Read Docs/Compatibility.md for source-only targets and exact validation limits.
-'''.replace('VERSION',version).replace('FAMILY',family).replace('ENGINE',selected[0]),encoding='utf-8')
-            for v in selected:
-                build=ROOT/'Builds'/('UE'+v)/'Plugins'
-                for name in PLUGINS:
-                    descriptor=json.loads((build/name/(name+'.uplugin')).read_text())
-                    assert descriptor['VersionName']==version,'Stale descriptor: '+v
-                    # Refuse mismatched source: binaries must be built with this source tree.
-                    for p in files(ROOT/'Plugins'/name/'Source'):
-                        rel=p.relative_to(ROOT/'Plugins'/name)
-                        assert digest(p)==digest(build/name/rel),'Stale source: '+v+' '+str(rel)
-                    bins=build/name/'Binaries/Win64'
-                    manifests=list(bins.glob('*Editor.modules'));assert len(manifests)==1
-                    modules=json.loads(manifests[0].read_text());assert modules['BuildId']
-                    expected={m['Name'] for m in descriptor['Modules']}
-                    assert set(modules['Modules'])==expected
-                    for filename in list(modules['Modules'].values())+[manifests[0].name]:
-                        assert Path(filename).name==filename
-                        copy(bins/filename,stage/'Binaries'/('UE'+v)/'Plugins'/name/'Binaries/Win64'/filename)
-            if validation:
-                evidence=json.loads(validation.read_text(encoding='utf-8-sig'))
+            evidence=json.loads(validation.read_text(encoding='utf-8-sig')) if validation else None
+            if evidence:
                 assert evidence['version']==version
                 assert all(v in evidence['engines'] and evidence['engines'][v]['nativeBuild'] for v in selected)
-                (stage/'validation.json').write_text(json.dumps(evidence,indent=2)+'\n',encoding='utf-8')
-            inventory={p.relative_to(stage).as_posix():digest(p) for p in files(stage)}
-            info={'version':version,'commit':commit,'family':family,'platform':'Win64 Editor','binaryVersions':selected,
-                  'sourceTargets':TARGETS,'sourceOnlyUnvalidated':['5.0','5.1'],'companionVersion':'0.1.8','coreVersion':'0.10.1','files':inventory}
-            (stage/'release.json').write_text(json.dumps(info,indent=2)+'\n',encoding='utf-8')
+            for v in selected:
+                group=stage if v=='4.27' else stage/('UE'+v)
+                build=ROOT/'Builds'/('UE'+v)/'Plugins'
+                for name in tracked:
+                    rel=Path(name)
+                    if rel.parts[0]!='Plugins':continue
+                    if any(x in {'Binaries','Intermediate','Saved','__pycache__'} for x in rel.parts):continue
+                    copy(ROOT/rel,group/Path(*rel.parts[1:]))
+                for name in PLUGINS:
+                    descriptor=json.loads((build/name/(name+'.uplugin')).read_text(encoding='utf-8'))
+                    assert descriptor['VersionName']==version,'Stale descriptor: '+v
+                    for source in files(ROOT/'Plugins'/name/'Source'):
+                        rel=source.relative_to(ROOT/'Plugins'/name)
+                        assert digest(source)==digest(build/name/rel),'Stale source: '+v+' '+str(rel)
+                    bins=build/name/'Binaries/Win64'
+                    manifests=list(bins.glob('*Editor.modules'));assert len(manifests)==1
+                    modules=json.loads(manifests[0].read_text(encoding='utf-8'));assert modules['BuildId']
+                    assert set(modules['Modules'])=={m['Name'] for m in descriptor['Modules']}
+                    for filename in list(modules['Modules'].values())+[manifests[0].name]:
+                        assert Path(filename).name==filename
+                        copy(bins/filename,group/name/'Binaries/Win64'/filename)
+                inventory={f.relative_to(group).as_posix():digest(f) for f in files(group)}
+                info={'format':'plugin-folders/1','version':version,'nativeCommit':native_commit,'packagingCommit':commit,'engine':v,'platform':'Win64 Editor',
+                      'sourceOnlyUnvalidated':['5.0','5.1'],'companionVersion':'0.1.8','coreVersion':'0.10.1',
+                      'validation':evidence['engines'][v] if evidence else None,'files':inventory}
+                (group/'CyUEMCPSDK/Resources/Release.json').write_text(json.dumps(info,indent=2)+'\n',encoding='utf-8')
+            inventory={f.relative_to(stage).as_posix():digest(f) for f in files(stage)}
             needles=set()
             for m in (str(Path.home()),str(ROOT),str(stage),socket.gethostname()):
                 for text in (m,m.replace('\\','/'),m.replace('\\','\\\\')):
@@ -84,7 +64,7 @@ Read Docs/Compatibility.md for source-only targets and exact validation limits.
             for p in files(stage):
                 assert not any(n in p.read_bytes().lower() for n in needles),'Local machine data in '+str(p.relative_to(stage))
                 assert p.suffix.lower() not in {'.pdb','.exp','.lib','.pyc','.gguf','.safetensors'}
-            target=output/f'CyUEMCPSDK-{version}-{family}-Win64.zip'
+            target=output/f'CyUEMCPSDK-{version}-{family}-Plugins-Win64.zip'
             with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
                 for p in files(stage):z.write(p,p.relative_to(stage).as_posix())
             with zipfile.ZipFile(target) as z:

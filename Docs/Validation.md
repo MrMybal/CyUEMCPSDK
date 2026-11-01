@@ -90,3 +90,12 @@ without claiming new compilations for UE 5.3–5.8 in this licensing update.
 
 See [Compatibility.md](Compatibility.md). The release ZIPs contain a sanitized
 `validation.json` and a file inventory; reproduce packaging with Scripts/PackageRelease.py.
+
+
+### Plugin-only ZIP layout correction
+
+Release downloads now contain complete plugin folders ready to copy, without an outer
+installer, Common/Binaries assembly layout or maintainer scripts. UE4.27 has the two
+plugin folders at its ZIP root; UE5 has one folder per compiled minor version containing
+both complete plugins. Native binaries and runtime payloads are unchanged. File hashes
+are compared with the preceding validated packages before replacing the release downloads.
