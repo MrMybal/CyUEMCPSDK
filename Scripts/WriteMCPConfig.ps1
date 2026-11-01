@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$EditorConnection,[Parameter(Mandatory)][string]$Output,[ValidateSet('Shared','Local')][string]$Mode='Shared',[string]$PluginRoot)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
-if (-not $PluginRoot) { $PluginRoot=Join-Path $Root 'Plugins/CyUEMCPSDK' }
+if (-not $PluginRoot) { $PluginRoot=Join-Path $Root 'Plugins/CyUEMCPSDK'; if(!(Test-Path -LiteralPath $PluginRoot)) { $PluginRoot=Join-Path $Root 'Common/Plugins/CyUEMCPSDK' } }
 $Connection=(Get-Item -LiteralPath $EditorConnection).FullName
 $Report=Join-Path ([IO.Path]::GetTempPath()) ('cyue-mcp-runtime-'+[guid]::NewGuid().ToString('N')+'.json')
 try {

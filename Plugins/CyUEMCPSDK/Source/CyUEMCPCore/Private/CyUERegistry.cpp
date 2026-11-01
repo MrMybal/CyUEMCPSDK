@@ -4,8 +4,8 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "Runtime/Launch/Resources/Version.h"
-#if ENGINE_MAJOR_VERSION != 5 || ENGINE_MINOR_VERSION < 3 || ENGINE_MINOR_VERSION > 8
-#error CyUEMCPSDK supports UE 5.3 through 5.8; validate newer engines before changing this guard.
+#if !((ENGINE_MAJOR_VERSION == 4 && ENGINE_MINOR_VERSION == 27) || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION <= 8))
+#error CyUEMCPSDK targets UE 4.27 and UE 5.0 through 5.8; see Docs/Compatibility.md for validation.
 #endif
 IMPLEMENT_MODULE(FCyUEMCPCoreModule,CyUEMCPCore)
 TSharedPtr<FJsonObject> CyUEJson::Parse(const FString& Text){TSharedPtr<FJsonObject> O;auto R=TJsonReaderFactory<>::Create(Text);FJsonSerializer::Deserialize(R,O);return O;}

@@ -1,5 +1,5 @@
 #pragma once
-#include "Containers/Ticker.h"
+#include "CyUECompatibility.h"
 #include "CoreMinimal.h"
 #include "Modules/ModuleInterface.h"
 /** Optional owned llama.cpp server. Existing external models are never copied or deleted. */
@@ -7,7 +7,7 @@ class CYUELOCALINFERENCE_API FCyUELocalInferenceModule : public IModuleInterface
 {
     FProcHandle Process;
     FString ConnectionFile, Secret, PendingLog;
-    FTSTicker::FDelegateHandle LogTicker;
+    FCyUETickerHandle LogTicker;
     void *LogRead = nullptr;
     void *LogWrite = nullptr;
 
@@ -19,7 +19,7 @@ class CYUELOCALINFERENCE_API FCyUELocalInferenceModule : public IModuleInterface
     virtual void StartupModule() override;
     virtual void ShutdownModule() override
     {
-        FTSTicker::GetCoreTicker().RemoveTicker(LogTicker);
+        FCyUETicker::GetCoreTicker().RemoveTicker(LogTicker);
         Stop();
     }
 };

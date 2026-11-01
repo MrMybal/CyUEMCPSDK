@@ -1,4 +1,4 @@
-# CyUEMCPSDK 0.1.8
+# CyUEMCPSDK 0.1.9
 
 Unreal SDK modules using **CyToolsCore 0.10.1** contracts and **integrated provider transports**
 with no CyAIConnectorLab dependency. Separate minimal host plugin: **CyUEMCP**.
@@ -10,8 +10,18 @@ with no CyAIConnectorLab dependency. Separate minimal host plugin: **CyUEMCP**.
 - `CyUELocalInference`: optional owned llama.cpp process using existing GGUF weights.
 - `CyUEMCP`: editor context, selection, task-owned JSON export and transactional actor label change.
 
-Supported build targets are UE **5.3, 5.4, 5.5, 5.6, 5.7, 5.8**, Windows x64 Editor.
+Native source targets are UE **4.27 and 5.0–5.8**, Windows x64 Editor.
+Releases provide two downloads: **UE 4.27** and **UE 5.x**, with engine-specific binaries.
+UE 5.0/5.1 are source-only, uncompiled targets; see [compatibility](Docs/Compatibility.md).
 See [provider setup](Docs/Providers.md) and [validation](Docs/Validation.md) for exact evidence and limits.
+
+## Release installation
+
+Download the UE4.27 or UE5 Windows ZIP from [Releases](https://github.com/MrMybal/CyUEMCPSDK/releases),
+extract it and run its `Install.ps1` with your `.uproject` path and engine version.
+The installer verifies files and refuses to overwrite existing plugins. See
+[Compatibility and packages](Docs/Compatibility.md) for instructions and build evidence.
+The native SDK is 0.1.9; the unchanged companion bundle remains 0.1.8 with Core 0.10.1.
 
 ## Installation
 
@@ -24,7 +34,7 @@ For development builds, clone CyToolsCore alongside this repository:
 
 ```powershell
 ./Scripts/Setup.ps1 -CoreRoot ../CyToolsCore
-./Scripts/Build.ps1 -EngineRoot C:/UnrealEngines
+./Scripts/Build.ps1 -EngineRoot C:/UnrealEngines -Versions 4.27,5.2,5.3,5.4,5.5,5.6,5.7,5.8
 ./Scripts/Install.ps1 -Project D:/MyProject/MyProject.uproject -Version 5.8
 ```
 

@@ -1,5 +1,5 @@
 #include "CyUEAssistant.h"
-#include "Containers/Ticker.h"
+#include "CyUECompatibility.h"
 #include "CyAssistantWebHost.h"
 #include "DragAndDrop/AssetDragDropOp.h"
 #include "Editor.h"
@@ -44,11 +44,27 @@
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
+#if ENGINE_MAJOR_VERSION >= 5
 #include "Brushes/SlateRoundedBoxBrush.h"
+#else
+#include "Brushes/SlateColorBrush.h"
+#endif
 #include "Widgets/Layout/SBorder.h"
 #include "InputCoreTypes.h"
+#if ENGINE_MAJOR_VERSION >= 5
 #include "Styling/AppStyle.h"
+#else
+#include "EditorStyleSet.h"
+#endif
 #include "Widgets/Images/SImage.h"
+static const FSlateBrush* CyUEAssistantBrush(bool Settings)
+{
+#if ENGINE_MAJOR_VERSION >= 5
+    return FAppStyle::GetBrush(Settings ? "Icons.Settings" : "Icons.ArrowLeft");
+#else
+    return FEditorStyle::GetBrush(Settings ? "ProjectSettings.TabIcon" : "ContentBrowser.HistoryBack");
+#endif
+}
 #include "CyChromeTabs.inl"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "CyAssistantRuntime.inl"
@@ -73,7 +89,7 @@ class SCyPanel : public SCompoundWidget
     FProcHandle Companion;
     int64 EventSequence = 0;
     bool bReadingEvents = false;
-    FTSTicker::FDelegateHandle Ticker;
+    FCyUETickerHandle Ticker;
     bool bPolling = false;
 
   public:
@@ -156,11 +172,14 @@ class SCyPanel : public SCompoundWidget
             .OnBeforeNavigation_Lambda(
                 [this](const FString &URL, const FWebNavigationRequest &) { return URL != PageURL; })
             .OnBeforePopup_Lambda([](FString, FString) { return true; })
+#if ENGINE_MAJOR_VERSION >= 5
             .OnConsoleMessage_Lambda(
                 [](const FString &Message, const FString &, int32, EWebBrowserConsoleLogSeverity Severity) {
                     if (Severity == EWebBrowserConsoleLogSeverity::Error)
                         UE_LOG(LogTemp, Warning, TEXT("Assistant JavaScript: %s"), *Message.Left(2000));
-                });
+                })
+#endif
+            ;
         ChildSlot[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(4)[ChatToolbar()] +
                   SVerticalBox::Slot().AutoHeight().Padding(
                       6, 2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this] {
@@ -175,7 +194,7 @@ class SCyPanel : public SCompoundWidget
         };
         Browser->BindUObject(TEXT("host"), WebHost.Get(), true);
         Ticker =
-            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateSP(this, &SCyPanel::TickJob), .3f);
+            FCyUETicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateSP(this, &SCyPanel::TickJob), .3f);
         Start();
     }
     ~SCyPanel()
@@ -185,7 +204,7 @@ class SCyPanel : public SCompoundWidget
         for (const auto &File : Uploads)
             IFileManager::Get().Delete(*File);
         IFileManager::Get().DeleteDirectory(*UploadRoot, false, false);
-        FTSTicker::GetCoreTicker().RemoveTicker(Ticker);
+        FCyUETicker::GetCoreTicker().RemoveTicker(Ticker);
         if (!Session.IsEmpty())
         {
             auto P = MakeShared<FJsonObject>();
@@ -253,9 +272,13 @@ class SCyPanel : public SCompoundWidget
         for (const auto& Asset : Drag->GetAssets())
         {
             auto R = MakeShared<FJsonObject>();
-            R->SetStringField(TEXT("path"), Asset.GetSoftObjectPath().ToString());
+            R->SetStringField(TEXT("path"), Asset.ToSoftObjectPath().ToString());
             R->SetStringField(TEXT("name"), Asset.AssetName.ToString());
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1
             R->SetStringField(TEXT("class"), Asset.AssetClassPath.ToString());
+#else
+            R->SetStringField(TEXT("class"), Asset.AssetClass.ToString());
+#endif
             Send(TEXT("assetReference"), CyUEJson::Stringify(R));
         }
         return FReply::Handled();
@@ -269,8 +292,13 @@ class SCyPanel : public SCompoundWidget
         if (!Viewport || Size.X <= 0 || Size.Y <= 0 || int64(Size.X) * Size.Y > 20000000 || !Viewport->ReadPixels(Pixels))
         { Send(TEXT("error"), TEXT("No readable editor viewport. Open a viewport, then retry.")); return; }
         for (auto& Pixel : Pixels) Pixel.A = 255;
+#if ENGINE_MAJOR_VERSION >= 5
         TArray64<uint8> PNG;
         FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+#else
+        TArray<uint8> PNG;
+        FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG);
+#endif
         if (PNG.Num() > 32 * 1024 * 1024)
         { Send(TEXT("error"), TEXT("Viewport image exceeds the 32 MiB attachment limit.")); return; }
         IFileManager::Get().MakeDirectory(*UploadRoot, true);
@@ -614,7 +642,11 @@ class SCyPanel : public SCompoundWidget
         FPlatformProcess::CreatePipe(CompanionRead, CompanionWrite);
         Companion = FPlatformProcess::CreateProc(
             *Exe, *FString::Printf(TEXT("-B \"%s\" --editor \"%s\""), *Path, *File), false, true, true, nullptr,
-            0, *FPaths::GetPath(Path), CompanionWrite, nullptr, CompanionWrite);
+            0, *FPaths::GetPath(Path), CompanionWrite, nullptr
+#if ENGINE_MAJOR_VERSION >= 5
+            , CompanionWrite
+#endif
+            );
         bConnecting = Companion.IsValid();
         ConnectDeadline = FPlatformTime::Seconds() + 30;
         Append(bConnecting ? TEXT("Companion launched; waiting for connection...")
@@ -948,7 +980,7 @@ class SCyAssistantView : public SCompoundWidget
                     .OnClicked_Lambda([this] {
                         MainPages->SetActiveWidgetIndex(0);
                         return FReply::Handled();
-                    })[SNew(SImage).Image(FAppStyle::GetBrush("Icons.ArrowLeft"))]];
+                    })[SNew(SImage).Image(CyUEAssistantBrush(false))]];
             Root = SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(4, 2, 4, 0)
                 [SNew(SHorizontalBox)
@@ -969,7 +1001,7 @@ class SCyAssistantView : public SCompoundWidget
                             .OnClicked_Lambda([this] {
                                 MainPages->SetActiveWidgetIndex(MainPages->GetActiveWidgetIndex() == 0 ? 1 : 0);
                                 return FReply::Handled();
-                            })[SNew(SImage).Image(FAppStyle::GetBrush("Icons.Settings"))
+                            })[SNew(SImage).Image(CyUEAssistantBrush(true))
                                 .ColorAndOpacity_Lambda([this] {
                                     return MainPages && MainPages->GetActiveWidgetIndex() == 1
                                         ? FSlateColor(FLinearColor(.35f, .65f, 1.f)) : FSlateColor::UseForeground();
@@ -1116,8 +1148,13 @@ static void CyCaptureWindow(TSharedPtr<SWindow> Window, const TCHAR *Name)
     FIntVector Size = FIntVector::ZeroValue;
     if (Window && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size))
     {
+#if ENGINE_MAJOR_VERSION >= 5
         TArray64<uint8> Bytes;
         FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, Bytes);
+#else
+        TArray<uint8> Bytes;
+        FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, Bytes);
+#endif
         FFileHelper::SaveArrayToFile(Bytes, *(FPaths::ProjectSavedDir() / Name));
     }
 }
@@ -1150,7 +1187,7 @@ bool FCyWaitForBrowser::Update()
         else
             CyTestPanel->Submit(TEXT("ue_get_context"), MakeShared<FJsonObject>());
     }
-    if (CySmokeLiveChat && CySmokePhase == 2 && !CyTestPanel->IsBusy() && CyTestPanel->CheckQueue.IsEmpty())
+    if (CySmokeLiveChat && CySmokePhase == 2 && !CyTestPanel->IsBusy() && (CyTestPanel->CheckQueue.Num() == 0))
     {
         Test->TestTrue(TEXT("Missing executable diagnosed in its own profile"),
                        CyTestPanel->Editing->Status != TEXT("Ready") &&
@@ -1160,7 +1197,7 @@ bool FCyWaitForBrowser::Update()
         CySmokePhase = 3;
     }
     else if (CySmokeLiveChat && CySmokePhase == 3 && !CyTestPanel->IsBusy() &&
-             CyTestPanel->CheckQueue.IsEmpty())
+             (CyTestPanel->CheckQueue.Num() == 0))
     {
         Test->TestEqual(TEXT("Native Save and test successfully retests installed Codex"),
                         CyTestPanel->Editing->Status, FString(TEXT("Ready")));

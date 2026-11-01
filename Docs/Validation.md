@@ -68,3 +68,25 @@ bootstrap tests. The final archive's install/import/reuse path was checked again
 Core scaffold delivery checks verify the generated Tool paths after adding its MIT notice.
 No C++ or UI changes are included; prior engine build/UI evidence above remains applicable,
 without claiming new compilations for UE 5.3–5.8 in this licensing update.
+
+
+## 0.1.9 — UE4 and UE5 release packages
+
+- Fresh Win64 Editor builds and actual MCP round trips passed on UE 4.27.2,
+  5.2.1, 5.3.2, 5.4.4, 5.5.4, 5.6.1, 5.7.4 and 5.8.3. Checks covered native
+  operation discovery/execution, write refusal and generated-file cleanup on FinishTask.
+- Native OfflineRuntimeSetup automation passed on UE 4.27, 5.3 and 5.8: explicit
+  isolated installation, shared runtime reuse, browser initialization and a real SDK session.
+  No paid provider conversation or local model inference was run for this release.
+- 38 companion/bootstrap tests and 5 release-installer tests passed. Installer tests
+  cover binary selection, existing-plugin refusal, bad hashes, path traversal,
+  unlisted payloads and refusing a source-only engine. The web regression script passed.
+- UE4 and UE5 archives share sources/resources within each download and keep separate
+  binary sets per engine. DLL diagnostics use mapped source paths; PDBs, host builds
+  and project/user settings are not included. The optional companion remains 0.1.8.
+- UE5.0/5.1 are source targets only: neither compilation nor runtime checks were possible
+  without those engines installed. No binaries or validation are claimed for them.
+  Linux/macOS and additional engine patch/build IDs remain untested.
+
+See [Compatibility.md](Compatibility.md). The release ZIPs contain a sanitized
+`validation.json` and a file inventory; reproduce packaging with Scripts/PackageRelease.py.

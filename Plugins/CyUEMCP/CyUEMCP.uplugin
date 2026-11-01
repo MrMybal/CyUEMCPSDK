@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
-  "Version": 9,
-  "VersionName": "0.1.8",
+  "Version": 10,
+  "VersionName": "0.1.9",
   "FriendlyName": "Cy Unreal MCP",
   "Description": "Minimal host for CyUEMCPSDK: editor context, selection, transactional actor labels, assistant.",
   "Category": "Cyberalien",
@@ -19,5 +19,6 @@
       "Type": "Editor",
       "LoadingPhase": "PostEngineInit"
     }
-  ]
+  ],
+  "DocsURL": "https://github.com/MrMybal/CyUEMCPSDK"
 }

@@ -1,16 +1,26 @@
 // Compact native tabs: one continuous shape, integrated close, no button bevels.
 struct FCyTabAppearance
 {
+#if ENGINE_MAJOR_VERSION >= 5
     FSlateRoundedBoxBrush Active{FLinearColor(.06f, .065f, .075f), FVector4(9, 9, 0, 0)};
     FSlateRoundedBoxBrush Hover{FLinearColor(.035f, .038f, .045f), FVector4(9, 9, 0, 0)};
+#else
+    FSlateColorBrush Active{FLinearColor(.06f, .065f, .075f)};
+    FSlateColorBrush Hover{FLinearColor(.035f, .038f, .045f)};
+#endif
     FSlateBrush Empty;
     FButtonStyle Icon;
     FCyTabAppearance()
     {
         Empty.DrawAs = ESlateBrushDrawType::NoDrawType;
         Icon.SetNormal(Empty)
+#if ENGINE_MAJOR_VERSION >= 5
             .SetHovered(FSlateRoundedBoxBrush(FLinearColor(.09f, .10f, .12f), 12.f))
             .SetPressed(FSlateRoundedBoxBrush(FLinearColor(.13f, .14f, .17f), 12.f))
+#else
+            .SetHovered(FSlateColorBrush(FLinearColor(.09f, .10f, .12f)))
+            .SetPressed(FSlateColorBrush(FLinearColor(.13f, .14f, .17f)))
+#endif
             .SetNormalPadding(FMargin(0))
             .SetPressedPadding(FMargin(0));
     }

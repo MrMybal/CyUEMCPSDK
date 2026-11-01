@@ -1,6 +1,7 @@
 # CyUEMCPSDK architecture
 
-Version 0.1.8. Target: Unreal Engine 5.3–5.8.
+Native version 0.1.9. Source targets: Unreal Engine 4.27 and 5.0–5.8.
+See Compatibility.md for binary availability and validation; 5.0/5.1 are not compiled.
 A version is validated only after its actual compilation and runtime checks.
 
 ## Shared foundations

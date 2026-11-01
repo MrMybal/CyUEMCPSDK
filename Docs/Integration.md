@@ -166,3 +166,8 @@ Read [Licensing.md](Licensing.md). Every integration must ship the complete SDK 
 notice at <Plugin>/LICENCES/CyUEMCPSDK-MIT.txt. Include Core/runtime component notices
 when bundled, preserve the target plugin's own license, and verify LICENCES is present
 in the delivered source/binary/Fab package, not only the checkout.
+
+
+Native SDK 0.1.9 adds the UE4.27 adapter and UE5.2 binary build. For UE4/UE5 release
+installation, engine-specific DLLs and source-only UE5.0/5.1 targets, read
+[Compatibility.md](Compatibility.md). Earlier validation statements above are historical.

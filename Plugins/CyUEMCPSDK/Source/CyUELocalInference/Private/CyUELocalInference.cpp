@@ -32,7 +32,11 @@ bool FCyUELocalInferenceModule::Start(const FString &Server, const FString &Mode
     Secret = Token;
     FPlatformProcess::CreatePipe(LogRead, LogWrite);
     Process = FPlatformProcess::CreateProc(*Server, *Args, false, true, true, nullptr, 0,
-                                           *FPaths::GetPath(Server), LogWrite, nullptr, LogWrite);
+                                           *FPaths::GetPath(Server), LogWrite, nullptr
+#if ENGINE_MAJOR_VERSION >= 5
+                                           , LogWrite
+#endif
+                                           );
     if (!Process.IsValid())
     {
         Error = TEXT("Failed to start local model server");
@@ -61,7 +65,7 @@ bool FCyUELocalInferenceModule::Start(const FString &Server, const FString &Mode
 }
 void FCyUELocalInferenceModule::StartupModule()
 {
-    LogTicker = FTSTicker::GetCoreTicker().AddTicker(
+    LogTicker = FCyUETicker::GetCoreTicker().AddTicker(
         FTickerDelegate::CreateLambda([this](float) {
             FString Text = LogRead ? FPlatformProcess::ReadPipe(LogRead) : FString();
             if (!Secret.IsEmpty())

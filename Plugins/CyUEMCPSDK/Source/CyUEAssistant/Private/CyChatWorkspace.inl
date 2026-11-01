@@ -75,7 +75,7 @@ class SCyChatWorkspace : public SCompoundWidget
         Pages->RemoveSlot(P.ToSharedRef());
         Chats.RemoveAt(Index);
         Numbers.Remove(P.Get());
-        if (Chats.IsEmpty())
+        if (Chats.Num() == 0)
             AddChat();
         else
         {

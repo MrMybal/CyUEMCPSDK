@@ -137,7 +137,7 @@ void LoadProfiles()
 {
     Profiles.Empty();
     Selected.Reset();
-    if (Definitions.IsEmpty())
+    if (Definitions.Num() == 0)
         LoadDefinitions();
     auto Root = CyUEJson::Parse(Setting(TEXT("ProfilesV1")));
     FString Active;

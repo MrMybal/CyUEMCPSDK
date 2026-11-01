@@ -1,5 +1,8 @@
 #include "CyUEBridge.h"
 #include "CyUERegistry.h"
+#include "CyUECompatibility.h"
+#include "SocketSubsystem.h"
+#include "Sockets.h"
 #include "HttpServerModule.h"
 #include "IHttpRouter.h"
 #include "HttpServerRequest.h"
@@ -20,10 +23,27 @@ bool FCyUEBridgeModule::Start(){
  Token=FGuid::NewGuid().ToString(EGuidFormats::Digits)+FGuid::NewGuid().ToString(EGuidFormats::Digits);
  uint32 Port=0;
  for(uint32 Candidate=39000+FPlatformProcess::GetCurrentProcessId()%1000;Candidate<41000;++Candidate){
+#if ENGINE_MAJOR_VERSION == 4
+  // UE4's router cannot report bind failure. Skip occupied ports before acquiring it.
+  auto* Sockets=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+  if(!Sockets)return false;
+  FSocket* Probe=Sockets->CreateSocket(NAME_Stream,TEXT("Cy MCP port check"),false);
+  if(!Probe)return false;
+  auto Address=Sockets->CreateInternetAddr();bool Valid=false;
+  Address->SetIp(TEXT("127.0.0.1"),Valid);Address->SetPort(Candidate);
+  bool Free=Valid&&Probe->Bind(*Address);Probe->Close();Sockets->DestroySocket(Probe);
+  if(!Free)continue;
+#endif
   TArray<FString> Overrides;GConfig->GetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
   const FString Entry=FString::Printf(TEXT("(Port=%u,BindAddress=127.0.0.1)"),Candidate);Overrides.Insert(Entry,0);
   GConfig->SetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
+#if ENGINE_MAJOR_VERSION >= 5
   Router=FHttpServerModule::Get().GetHttpRouter(Candidate,true);
+#else
+  Router=FHttpServerModule::Get().GetHttpRouter(Candidate);
+  // UE4 reads bind overrides at StartAllListeners, not at router creation.
+  FHttpServerModule::Get().StartAllListeners();
+#endif
   Overrides.RemoveAt(0);GConfig->SetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
   if(Router){Port=Candidate;break;}
  }
@@ -31,7 +51,7 @@ bool FCyUEBridgeModule::Start(){
  auto Handler=[this](const FHttpServerRequest& R,const FHttpResultCallback& Reply){
   auto Send=[&](const TSharedRef<FJsonObject>& O,int Code=200){auto Response=FHttpServerResponse::Create(CyUEJson::Stringify(O),TEXT("application/json"));Response->Code=static_cast<EHttpServerResponseCodes>(Code);Reply(MoveTemp(Response));};
   if(!Header(R,TEXT("Origin")).IsEmpty()||Header(R,TEXT("Authorization"))!=TEXT("Bearer ")+Token){Send(Failure(TEXT("AccessDenied"),TEXT("Authenticated local companion required")),403);return true;}
-  if(R.Body.Num()>1024*1024||R.Body.IsEmpty()){Send(Failure(TEXT("InvalidParameters"),TEXT("Request must be 1 byte to 1 MiB")),400);return true;}
+  if(R.Body.Num()>1024*1024||R.Body.Num()==0){Send(Failure(TEXT("InvalidParameters"),TEXT("Request must be 1 byte to 1 MiB")),400);return true;}
   FUTF8ToTCHAR Converted(reinterpret_cast<const ANSICHAR*>(R.Body.GetData()),R.Body.Num());auto Request=CyUEJson::Parse(FString(Converted.Length(),Converted.Get()));
   FString Method;if(!Request||!Request->TryGetStringField(TEXT("method"),Method)){Send(Failure(TEXT("InvalidParameters"),TEXT("method required")),400);return true;}
   auto Out=MakeShared<FJsonObject>();
@@ -53,7 +73,7 @@ bool FCyUEBridgeModule::Start(){
   if(Result.Value)Out->SetObjectField(TEXT("result"),Result.Value);else Out=Failure(Result.Code,Result.Message);
   Receipts.Add(CallId,Out);Send(Out);return true;
  };
-#if ENGINE_MINOR_VERSION >= 4
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 4
  Route=Router->BindRoute(FHttpPath(TEXT("/cyue/v1")),EHttpServerRequestVerbs::VERB_POST,FHttpRequestHandler::CreateLambda(MoveTemp(Handler)));
 #else
  Route=Router->BindRoute(FHttpPath(TEXT("/cyue/v1")),EHttpServerRequestVerbs::VERB_POST,MoveTemp(Handler));

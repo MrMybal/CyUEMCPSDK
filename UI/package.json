@@ -15,6 +15,6 @@
   "version": "0.1.6",
   "private": true,
   "scripts": {
-    "build": "esbuild main.js --bundle --minify --target=chrome90 --outfile=../Plugins/CyUEMCPSDK/Resources/Assistant/app.js"
+    "build": "esbuild main.js --bundle --minify --target=chrome59 --outfile=../Plugins/CyUEMCPSDK/Resources/Assistant/app.js"
   }
 }

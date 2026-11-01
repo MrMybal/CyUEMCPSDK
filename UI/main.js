@@ -1,3 +1,9 @@
+// Compatibility with the Chromium 59 browser shipped by UE 4.27 on Windows.
+if (!Element.prototype.append) Element.prototype.append = function(...nodes) { for (const n of nodes) this.appendChild(n instanceof Node ? n : document.createTextNode(String(n))); };
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function(...nodes) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...nodes); };
+if (!Object.fromEntries) Object.fromEntries = function(entries) { const out = {}; for (const [k,v] of entries) Object.defineProperty(out,k,{value:v,enumerable:true,writable:true,configurable:true}); return out; };
+if (!Object.hasOwn) Object.hasOwn = function(obj,key) { return Object.prototype.hasOwnProperty.call(obj,key); };
+if (!String.prototype.replaceAll) String.prototype.replaceAll = function(pattern,replacement) { return typeof pattern === 'string' ? this.split(pattern).join(replacement) : this.replace(pattern,replacement); };
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js/lib/common';
 import {full as emoji} from 'markdown-it-emoji';
