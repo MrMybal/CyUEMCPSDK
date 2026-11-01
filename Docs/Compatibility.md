@@ -1,16 +1,16 @@
 # Compatibility and release packages
 
 CyUEMCPSDK 0.1.9 targets **Unreal Engine 4.27** and **5.0 through 5.8** on Windows x64 Editor.
-The UE4 and UE5 downloads are separate; UE5 binaries are selected per engine version.
+Each compiled Unreal version has its own download; versions are never grouped in one ZIP.
 A DLL is never reused between different engine versions.
 
 | Target | Native binaries | Validation |
 |---|---|---|
-| UE 4.27.2 | UE4 package | See the release validation manifest |
+| UE 4.27.2 | UE4.27 ZIP | See the release validation manifest |
 | UE 5.0 / 5.1 | Source only | Engines not installed; not compiled or runtime validated |
-| UE 5.2.1 | UE5 package | See the release validation manifest |
-| UE 5.3.2, 5.4.4, 5.5.4 | UE5 package | See the release validation manifest |
-| UE 5.6.1, 5.7.4, 5.8.3 | UE5 package | See the release validation manifest |
+| UE 5.2.1 | Version-specific ZIP | See the release validation manifest |
+| UE 5.3.2, 5.4.4, 5.5.4 | Version-specific ZIP | See the release validation manifest |
+| UE 5.6.1, 5.7.4, 5.8.3 | Version-specific ZIP | See the release validation manifest |
 
 Do not interpret a source target as a verified binary. Other engine patch/build IDs
 may require rebuilding from the included source. Linux/macOS packages are not supplied.
@@ -19,9 +19,9 @@ may require rebuilding from the included source. Linux/macOS packages are not su
 
 Close Unreal and extract the matching archive:
 
-- **UE4.27 ZIP:** copy `CyUEMCPSDK/` and `CyUEMCP/` into your project's `Plugins/` folder.
-- **UE5 ZIP:** open the matching `UE5.2/` through `UE5.8/` folder, then copy its
-  `CyUEMCPSDK/` and `CyUEMCP/` folders into your project's `Plugins/` folder.
+Choose the ZIP matching your Unreal version (UE4.27, UE5.2, UE5.3, UE5.4, UE5.5,
+UE5.6, UE5.7 or UE5.8), then copy its `CyUEMCPSDK/` and `CyUEMCP/` folders directly
+into your project's `Plugins/` folder.
 
 Enable **CyUEMCP** in Unreal's Plugins window and restart. No installer or command is
 needed to copy the plugins. Keep a backup before replacing an existing integration.

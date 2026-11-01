@@ -99,3 +99,11 @@ installer, Common/Binaries assembly layout or maintainer scripts. UE4.27 has the
 plugin folders at its ZIP root; UE5 has one folder per compiled minor version containing
 both complete plugins. Native binaries and runtime payloads are unchanged. File hashes
 are compared with the preceding validated packages before replacing the release downloads.
+
+
+### Separate downloads per engine version
+
+The grouped UE5 download is replaced by seven independent ZIPs, one for each compiled
+version from UE5.2 to UE5.8. Every ZIP has both complete plugin folders at its root.
+The UE4.27 download and all native/runtime payloads remain unchanged. Per-file hash
+comparisons against the validated grouped archive verify the separated packages.

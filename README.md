@@ -11,15 +11,15 @@ with no CyAIConnectorLab dependency. Separate minimal host plugin: **CyUEMCP**.
 - `CyUEMCP`: editor context, selection, task-owned JSON export and transactional actor label change.
 
 Native source targets are UE **4.27 and 5.0–5.8**, Windows x64 Editor.
-Releases provide two downloads: **UE 4.27** and **UE 5.x**, with engine-specific binaries.
+Releases provide **one download per compiled Unreal version**, from UE 4.27 and UE 5.2 to 5.8.
 UE 5.0/5.1 are source-only, uncompiled targets; see [compatibility](Docs/Compatibility.md).
 See [provider setup](Docs/Providers.md) and [validation](Docs/Validation.md) for exact evidence and limits.
 
 ## Release installation
 
-Download the UE4.27 or UE5 Windows ZIP from [Releases](https://github.com/MrMybal/CyUEMCPSDK/releases),
+Download the Windows ZIP matching your exact Unreal version from [Releases](https://github.com/MrMybal/CyUEMCPSDK/releases),
 extract it and copy the `CyUEMCPSDK` and `CyUEMCP` folders into your project’s `Plugins` folder.
-For UE5, choose the `UE5.x` folder matching your engine first. No installer is needed. See
+Each ZIP contains only that engine version. No installer is needed. See
 [Compatibility and packages](Docs/Compatibility.md) for instructions and build evidence.
 The native SDK is 0.1.9; the unchanged companion bundle remains 0.1.8 with Core 0.10.1.
 

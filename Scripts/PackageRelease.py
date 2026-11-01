@@ -1,4 +1,4 @@
-"""Package two plugin-only Windows ZIPs: UE4.27 and UE5, ready to copy into Plugins."""
+"""Package one plugin-only Windows ZIP per Unreal version, ready to copy into Plugins."""
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, socket, subprocess, tempfile, zipfile
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,8 +22,9 @@ def package(versions, output, validation=None):
     tracked = subprocess.check_output(['git','-C',str(ROOT),'ls-files','--cached','--others','--exclude-standard'],text=True).splitlines()
     output.mkdir(parents=True,exist_ok=True)
     archives=[]
-    for family, selected in [('UE4.27',[v for v in versions if v=='4.27']),('UE5',[v for v in versions if v.startswith('5.')])]:
-        if not selected:continue
+    for engine in versions:
+        family='UE'+engine
+        selected=[engine]
         with tempfile.TemporaryDirectory(prefix='cyue-package-') as temp:
             stage=Path(temp)
             evidence=json.loads(validation.read_text(encoding='utf-8-sig')) if validation else None
@@ -31,7 +32,7 @@ def package(versions, output, validation=None):
                 assert evidence['version']==version
                 assert all(v in evidence['engines'] and evidence['engines'][v]['nativeBuild'] for v in selected)
             for v in selected:
-                group=stage if v=='4.27' else stage/('UE'+v)
+                group=stage
                 build=ROOT/'Builds'/('UE'+v)/'Plugins'
                 for name in tracked:
                     rel=Path(name)
