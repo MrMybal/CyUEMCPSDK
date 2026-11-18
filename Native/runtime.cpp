@@ -1,0 +1,286 @@
+#include "host.hpp"
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+namespace cyue {
+namespace {
+Json native_schema(Json schema) {
+    // Explicit migration of the old *annotation*, not an unsupported validation rule.
+    if (schema.contains("x-cy-kind")) {
+        if (schema.at("x-cy-kind") != "File") throw Error("UnsupportedSchema", "Unknown legacy file annotation");
+        schema.erase("x-cy-kind");
+        schema["description"] = schema.value("description", std::string()) + " Task-owned file path; export before task finish.";
+    }
+    if (schema.contains("properties")) for (auto& entry : schema["properties"].items()) entry.value() = native_schema(entry.value());
+    for (const char* key : {"items", "not", "if", "then", "else", "additionalProperties"})
+        if (schema.contains(key) && schema[key].is_object()) schema[key] = native_schema(schema[key]);
+    for (const char* key : {"allOf", "anyOf", "oneOf"})
+        if (schema.contains(key)) for (auto& child : schema[key]) child = native_schema(child);
+    return schema;
+}
+}
+char* output(const Json& value) {
+    auto text = value.dump();
+    auto result = new char[text.size() + 1];
+    std::memcpy(result, text.c_str(), text.size() + 1);
+    return result;
+}
+Json failure() {
+    try { throw; }
+    catch (const Error& e) { return {{"error", {{"code", e.code}, {"message", e.what()}}}}; }
+    catch (const std::exception&) { return {{"error", {{"code", "InvalidRequest"}, {"message", "Invalid native host request"}}}}; }
+    catch (...) { return {{"error", {{"code", "InternalError"}, {"message", "Native host failure"}}}}; }
+}
+std::string text_file(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw Error("FileNotFound", "Cannot open native configuration");
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+void write_json(const std::filesystem::path& path, const Json& value) {
+    auto staging = path; staging += "." + random_token(16) + ".tmp";
+    auto file = open_private_output_file(staging);
+    auto text = value.dump(2);
+    if (std::fwrite(text.data(), 1, text.size(), file.get()) != text.size())
+        throw Error("OutputError", "Cannot write native configuration");
+    file.reset();
+#ifdef _WIN32
+    // Atomic replacement, including an existing profile file.
+    extern bool replace_file(const std::filesystem::path&, const std::filesystem::path&);
+    if (!replace_file(staging, path)) { std::filesystem::remove(staging); throw Error("OutputError", "Cannot publish native configuration"); }
+#else
+    std::filesystem::rename(staging, path);
+#endif
+}
+Task::Task(std::filesystem::path root, std::string principal) : id(random_token(16)), owner(std::move(principal)), workspace(root / id) { private_directory(workspace); }
+Task::~Task() { try { finish(); } catch (...) {} }
+void Task::finish() {
+    std::lock_guard lock(mutex);
+    active = false;
+    // Only this adapter's fresh private workspace. Never project files/assets or model weights.
+    std::filesystem::remove_all(workspace);
+}
+Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
+    root = std::filesystem::u8path(config.at("storage").get<std::string>());
+    project = std::filesystem::u8path(config.at("project").get<std::string>());
+    version = config.value("version", std::string("0.2.0"));
+    private_directory(root); private_directory(root / "tasks"); private_directory(root / "exports");
+    descriptors = config.value("operations", Json::array());
+    if (std::filesystem::exists(root / "profiles.json"))
+        profiles = parse_json(text_file(root / "profiles.json"));
+    else if (config.contains("profiles") && !config["profiles"].empty())
+        profiles = config["profiles"];
+    if (!profiles.is_array()) throw Error("InvalidProfiles", "Profiles must be an array");
+    if (profiles.empty()) {
+        for (const auto& d : providers->describe()) {
+            const auto id = d.at("id").get<std::string>();
+            auto defaults = d.at("defaults"); auto settings = defaults.value("settings", Json::object());
+            if (!defaults.value("base_url", std::string()).empty()) settings["base_url"] = defaults.at("base_url");
+            profiles.push_back({{"id", id}, {"name", d.at("name")}, {"provider", id}, {"model", ""},
+                {"access", "read-only"}, {"startup", id == "codex"}, {"executable", ""},
+                {"settings", settings},
+                {"api_key_env", d.value("defaults", Json::object()).value("credential_env", std::string())}});
+        }
+        auto codex = std::find_if(profiles.begin(), profiles.end(), [](const auto& p) { return p.at("provider") == "codex"; });
+        if (codex != profiles.end()) std::rotate(profiles.begin(), codex, codex + 1);
+    }
+    save_profiles();
+    operations = registry(); mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP");
+    token = random_token(32);
+    server = std::make_unique<LocalHttpServer>(token, [this](const Json& j, const CallContext& c) { return call(j, c); });
+    url = "http://127.0.0.1:" + std::to_string(server->start()) + "/mcp";
+}
+Service::~Service() {
+    stopping = true;
+    { std::lock_guard lock(mutex); local_cancellation.cancel(); }
+    if (mcp) mcp->cancel_all();
+    if (server) server->stop();
+    local.reset();
+}
+std::shared_ptr<Task> Service::task(const std::string& owner) {
+    auto value = std::make_shared<Task>(root / "tasks", owner);
+    std::lock_guard lock(mutex); tasks.emplace(value->id, value); return value;
+}
+Json Service::profile(const std::string& id) {
+    std::lock_guard lock(mutex);
+    for (const auto& p : profiles) if (p.at("id") == id) return p;
+    throw Error("ProfileUnavailable", "Select an existing connection profile");
+}
+void Service::save_profiles() { write_json(root / "profiles.json", profiles); }
+ProviderConfig Service::provider_config(const Json& p, const std::shared_ptr<Task>& owned) {
+    ProviderConfig config;
+    config.process.cwd = project;
+    config.settings = p.value("settings", Json::object());
+    config.settings.erase("api_key"); config.settings.erase("token");
+    const auto id = p.at("provider").get<std::string>();
+    config.process.executable = std::filesystem::u8path(p.value("executable", std::string()));
+    if (p.contains("arguments")) config.process.arguments = p["arguments"].get<std::vector<std::string>>();
+    std::string env = p.value("api_key_env", std::string());
+    if (env.empty()) {
+        if (id == "anthropic") env = "ANTHROPIC_API_KEY";
+        if (id == "openrouter") env = "OPENROUTER_API_KEY";
+        if (id == "openai") env = "OPENAI_API_KEY";
+    }
+    if (!env.empty()) {
+        if (env.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
+            throw Error("InvalidOptions", "API key field must name an environment variable");
+        if (const auto* key = std::getenv(env.c_str())) config.api_key = key;
+    }
+    if (id == "llama.cpp") {
+        std::lock_guard lock(mutex);
+        if (!local_url.empty()) { config.settings["base_url"] = local_url; config.api_key = local_key; }
+    }
+    // Provider filesystem rights never imply unrestricted shell/network access.
+    const bool edit = p.value("access", "read-only") == "workspace-write";
+    config.settings["allow_all_actions"] = false;
+    if (id == "codex") {
+        config.settings["sandbox"] = edit ? "workspace-write" : "read-only";
+        config.settings["approval_policy"] = "never";
+    }
+    if (id == "claude-code") {
+        config.settings["setting_sources"] = "";
+        config.settings["allowed_tools"] = edit ? Json{"Read", "Glob", "Grep", "Edit", "Write"} : Json{"Read", "Glob", "Grep"};
+        if (edit) config.process.arguments.insert(config.process.arguments.end(), {"--allowedTools", "Read,Glob,Grep,Edit(" + path_utf8(project) + "/**),Write(" + path_utf8(project) + "/**)"});
+    }
+    for (const auto& d : providers->describe()) if (d.at("id") == id) {
+        const auto& defaults = d.at("defaults");
+        if (!defaults.at("executables").empty() || !config.process.executable.empty()) {
+            // Use the official discovery resolver (including npm entry scripts), without a shell.
+            ProviderDiscoveryHints recipe;
+            recipe.executables = defaults.at("executables").get<std::vector<std::string>>();
+            recipe.npm_packages = defaults.at("npm_packages").get<std::vector<std::string>>();
+            config.process = resolve_provider_process(recipe, config.process);
+        }
+        break;
+    }
+    // Only SDK transports supporting host registries receive them.
+    if (owned && p.value("unreal_tools", false) && supports_host_registry(id))
+        config.tools = registry(owned);
+    return config;
+}
+Json Service::invoke(const Json& descriptor, const Json& arguments, const CallContext& context, const std::shared_ptr<Task>& bound) {
+    context.cancellation.check();
+    if (stopping) throw Error("Cancelled", "Editor is shutting down");
+    const bool mutates = descriptor.value("mutates", false);
+    if (mutates && !writes.load()) throw Error("AccessDenied", "Enable registered Unreal modifications in Permissions");
+    std::shared_ptr<Task> owned = bound;
+    auto params = arguments;
+    if (!owned) {
+        const auto id = params.value("taskId", std::string()); params.erase("taskId");
+        std::lock_guard lock(mutex);
+        if (!id.empty()) {
+            auto it = tasks.find(id);
+            if (it == tasks.end() || it->second->owner != context.principal) throw Error("TaskInvalid", "Unknown task for this authenticated connection");
+            owned = it->second;
+        }
+    }
+    const bool automatic = !owned;
+    if (!owned) owned = task(context.principal);
+    struct AutomaticTask {
+        Service& service; std::shared_ptr<Task> task; bool keep;
+        ~AutomaticTask() { if (!keep) { std::lock_guard lock(service.mutex); service.tasks.erase(task->id); } }
+    } automatic_task{*this, owned, !automatic};
+    std::lock_guard task_lock(owned->mutex);
+    if (!owned->active) throw Error("TaskInvalid", "Task is closed");
+    std::vector<char> buffer(8 * 1024 * 1024);
+    auto check = [](void* data) -> int { return static_cast<const Cancellation*>(data)->cancelled() ? 1 : 0; };
+    auto serialized = params.dump();
+    const auto count = host.invoke(host.user, descriptor.at("id").get_ref<const std::string&>().c_str(), serialized.c_str(),
+        path_utf8(owned->workspace).c_str(), owned->id.c_str(), check, const_cast<Cancellation*>(&context.cancellation), buffer.data(), static_cast<uint32_t>(buffer.size()));
+    if (count < 1 || static_cast<size_t>(count) >= buffer.size()) throw Error("OutputError", "Native operation returned an invalid response size");
+    auto response = parse_json(std::string(buffer.data(), count), buffer.size());
+    if (response.contains("error")) throw Error(response["error"].value("code", "OperationFailed"), response["error"].value("message", "Native operation failed"));
+    auto result = response.at("result");
+    if (result.contains("path")) { result["taskId"] = owned->id; automatic_task.keep = true; }
+    return result;
+}
+std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
+    auto result = std::make_shared<Registry>(Policy([](const auto& c, const auto&, const auto&) {
+        return c.principal == "authenticated-local" || c.principal == "local" ? Decision::allow : Decision::deny;
+    }));
+    Json descriptions; { std::lock_guard lock(mutex); descriptions = descriptors; }
+    for (auto d : descriptions) {
+        Operation op;
+        op.name = d.at("id"); op.description = d.value("description", op.name);
+        op.read_only = !d.value("mutates", false);
+        op.input_schema = native_schema(d.at("inputSchema")); op.output_schema = native_schema(d.at("outputSchema"));
+        if (!bound) op.input_schema["properties"]["taskId"] = {{"type", "string"}, {"description", "Optional private SDK task returned by ue_task_begin"}};
+        if (op.output_schema.contains("properties") && op.output_schema["properties"].contains("path"))
+            op.output_schema["properties"]["taskId"] = {{"type", "string"}};
+        if (d.contains("x-cy-unreal")) op.description += " Effects: " + d["x-cy-unreal"].dump();
+        op.handler = [this, d, bound](const auto& p, const auto& c) { return invoke(d, p, c, bound); };
+        result->add(std::move(op));
+    }
+    if (!bound) {
+        Operation begin; begin.name = "ue_task_begin"; begin.description = "Create a private native SDK task for imports and generated files; no project assets are owned by it.";
+        begin.handler = [this](const auto&, const auto& c) { auto t = task(c.principal); return Json{{"taskId", t->id}}; }; result->add(std::move(begin));
+        Operation finish; finish.name = "ue_task_finish"; finish.description = "Remove only this task's temporary files after its active calls complete. Integrated Unreal assets remain in the project.";
+        finish.input_schema = {{"type", "object"}, {"properties", {{"taskId", {{"type", "string"}}}}}, {"required", {"taskId"}}, {"additionalProperties", false}};
+        finish.handler = [this](const auto& p, const auto& c) {
+            std::shared_ptr<Task> t;
+            { std::lock_guard lock(mutex); auto it = tasks.find(p.at("taskId")); if (it == tasks.end() || it->second->owner != c.principal) throw Error("TaskInvalid", "Unknown owned task"); t = it->second; tasks.erase(it); }
+            t->finish(); return Json{{"finished", true}};
+        }; result->add(std::move(finish));
+        for (bool importing : {true, false}) {
+            Operation file; file.name = importing ? "ue_task_import" : "ue_task_export";
+            file.description = importing ? "Copy an existing regular file into an authenticated private task; originals are preserved." : "Keep a task-owned file in this integration's persistent exports folder before finishing the task.";
+            file.input_schema = {{"type", "object"}, {"properties", {{"taskId", {{"type", "string"}}}, {"path", {{"type", "string"}}}}}, {"required", {"taskId", "path"}}, {"additionalProperties", false}};
+            file.handler = [this, importing](const auto& p, const auto& c) {
+                std::shared_ptr<Task> t;
+                { std::lock_guard lock(mutex); auto it = tasks.find(p.at("taskId")); if (it == tasks.end() || it->second->owner != c.principal) throw Error("TaskInvalid", "Unknown owned task"); t = it->second; }
+                std::lock_guard task_lock(t->mutex); if (!t->active) throw Error("TaskInvalid", "Task is closed");
+                auto source = std::filesystem::canonical(std::filesystem::u8path(p.at("path").template get<std::string>()));
+                if (!std::filesystem::is_regular_file(source)) throw Error("InvalidInput", "Regular file required");
+                if (!importing) { auto relative = source.lexically_relative(std::filesystem::canonical(t->workspace)); if (relative.empty() || *relative.begin() == "..") throw Error("AccessDenied", "Only task-owned files can be exported"); }
+                auto dest = (importing ? t->workspace : root / "exports") / (random_token(16) + "-" + path_utf8(source.filename()));
+                std::filesystem::copy_file(source, dest); return Json{{"path", path_utf8(dest)}, {"taskId", t->id}};
+            }; result->add(std::move(file));
+        }
+    }
+    return result;
+}
+Json Service::call(const Json& j, const CallContext& c) {
+    std::shared_ptr<Registry> r; std::shared_ptr<McpServer> m;
+    { std::lock_guard lock(mutex); r = operations; m = mcp; }
+    if (j.value("jsonrpc", Json()) == "2.0") return m->handle(j, c);
+    return dispatch_app(*r, j, c);
+}
+Json Service::command(const Json& j) {
+    const auto action = j.at("action").get<std::string>();
+    if (action == "info") return {{"url", url}, {"token", token}, {"version", cymcp::version}, {"native", true}};
+    if (action == "permissions") return {{"writes", writes.load()}};
+    if (action == "writes") { writes = j.at("enabled").get<bool>(); return {{"enabled", writes.load()}}; }
+    if (action == "profiles") { std::lock_guard lock(mutex); return profiles; }
+    if (action == "save_profiles") {
+        auto draft = j.at("profiles");
+        if (!draft.is_array() || draft.empty()) throw Error("InvalidProfiles", "At least one connection profile is required");
+        for (const auto& p : draft) {
+            if (!p.is_object() || p.contains("api_key") || p.contains("token")) throw Error("InvalidProfiles", "Credentials must remain in environment or memory");
+            const auto env = p.value("api_key_env", std::string());
+            if (!env.empty() && (env.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos || (env.front() >= '0' && env.front() <= '9')))
+                throw Error("InvalidOptions", "Enter an API key environment variable NAME, not its value");
+            const auto settings = p.value("settings", Json::object());
+            if (settings.contains("api_key") || settings.contains("token")) throw Error("InvalidProfiles", "Credentials must remain in environment or memory");
+            const auto endpoint = settings.value("base_url", std::string());
+            if (!endpoint.empty()) { if (endpoint.find('@') != std::string::npos) throw Error("InvalidOptions", "Credentials in endpoint URLs are refused"); parse_url(endpoint); }
+        }
+        std::lock_guard lock(mutex); write_json(root / "profiles.json", draft); profiles = std::move(draft); return {{"saved", true}};
+    }
+    if (action == "operations") { { std::lock_guard lock(mutex); descriptors = j.at("operations"); } auto r = registry(); auto m = std::make_shared<McpServer>(*r, "Cy Unreal MCP"); { std::lock_guard lock(mutex); operations = r; mcp = m; } return {{"updated", true}}; }
+    if (action == "providers") return providers->describe();
+    throw Error("Unsupported", "Unknown service action");
+}
+} // namespace cyue
+#ifdef _WIN32
+#include <windows.h>
+namespace cyue { bool replace_file(const std::filesystem::path& a, const std::filesystem::path& b) { return MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0; } }
+#endif
+extern "C" {
+uint32_t cyue_abi_version() { return 1; }
+void* cyue_service_create(const char* json, const CyNativeHost* host, char** error) {
+    try { if (!host || host->size != sizeof(CyNativeHost) || host->abi_version != 1 || !host->invoke) throw cyue::Error("ABIMismatch", "Native runtime ABI mismatch"); return new cyue::Service(cyue::parse_json(json), *host); }
+    catch (...) { if (error) *error = cyue::output(cyue::failure()); return nullptr; }
+}
+void cyue_service_destroy(void* service) { try { delete static_cast<cyue::Service*>(service); } catch (...) {} }
+char* cyue_service_command(void* service, const char* json) { try { return cyue::output(static_cast<cyue::Service*>(service)->command(cyue::parse_json(json))); } catch (...) { return cyue::output(cyue::failure()); } }
+void cyue_string_free(char* text) { delete[] text; }
+}
