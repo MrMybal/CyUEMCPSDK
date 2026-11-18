@@ -1,90 +1,134 @@
 #include "CyUEBridge.h"
-#include "CyUERegistry.h"
-#include "CyUECompatibility.h"
-#include "SocketSubsystem.h"
-#include "Sockets.h"
-#include "HttpServerModule.h"
-#include "IHttpRouter.h"
-#include "HttpServerRequest.h"
-#include "HttpServerResponse.h"
+#include "Async/Async.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/FileManager.h"
+#include "Interfaces/IPluginManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "HAL/PlatformProcess.h"
-#include "HAL/FileManager.h"
-#include "Runtime/Launch/Resources/Version.h"
-IMPLEMENT_MODULE(FCyUEBridgeModule,CyUEMCPBridge)
+#include "Misc/ScopeLock.h"
+IMPLEMENT_MODULE(FCyUEBridgeModule, CyUEMCPBridge)
 namespace {
-TSharedRef<FJsonObject> Failure(const FString& Code,const FString& Message){auto O=MakeShared<FJsonObject>();auto E=MakeShared<FJsonObject>();E->SetStringField(TEXT("code"),Code);E->SetStringField(TEXT("message"),Message);O->SetObjectField(TEXT("error"),E);return O;}
-FString Header(const FHttpServerRequest& R,const FString& Name){for(auto& P:R.Headers)if(P.Key.Equals(Name,ESearchCase::IgnoreCase)&&P.Value.Num())return P.Value[0];return TEXT("");}
+struct FNativeCall {
+    FString Operation, Parameters, Workspace, Request, Result;
+    FEvent* Done = FPlatformProcess::GetSynchEventFromPool(true);
+    TAtomic<bool> Cancelled{false};
+    FCriticalSection StateMutex;
+    bool Started = false;
+    ~FNativeCall() { FPlatformProcess::ReturnSynchEventToPool(Done); }
+};
+int NativeInvoke(void* User, const char* Operation, const char* Parameters, const char* Workspace,
+    const char* Request, CyNativeCancelled Check, void* Cancellation, char* Output, uint32_t Capacity)
+{
+    auto* Borrowed = static_cast<FCyNativeRuntime*>(User);
+    TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> Runtime;
+    { FScopeLock Lifetime(&Borrowed->CallbackMutex); if (!Borrowed->bStopping.Load()) Runtime = Borrowed->AsShared(); }
+    if (!Runtime) {
+        const ANSICHAR* Message = "{\"error\":{\"code\":\"Cancelled\",\"message\":\"Editor service is stopping\"}}";
+        const int Length = FCStringAnsi::Strlen(Message); if (uint32(Length) >= Capacity) return -1;
+        FMemory::Memcpy(Output, Message, Length); return Length;
+    }
+    auto Call = MakeShared<FNativeCall, ESPMode::ThreadSafe>();
+    Call->Operation = UTF8_TO_TCHAR(Operation); Call->Parameters = UTF8_TO_TCHAR(Parameters);
+    Call->Workspace = UTF8_TO_TCHAR(Workspace); Call->Request = UTF8_TO_TCHAR(Request);
+    AsyncTask(ENamedThreads::GameThread, [Runtime, Call] {
+        bool Execute = false;
+        { FScopeLock State(&Call->StateMutex); Execute = !Runtime->bStopping.Load() && !Call->Cancelled.Load(); if (Execute) Call->Started = true; }
+        if (Execute) {
+            auto P = CyUEJson::Parse(Call->Parameters);
+            auto Reply = MakeShared<FJsonObject>();
+            auto Policy = CyUEJson::Parse(Runtime->Call(TEXT("{\"action\":\"permissions\"}")));
+            bool AllowWrites = false; if (Policy) Policy->TryGetBoolField(TEXT("writes"), AllowWrites);
+            auto Result = P ? FCyUEMCPCoreModule::Get().Registry.Execute(Call->Operation,
+                {Call->Request, Call->Workspace}, P.ToSharedRef(), AllowWrites)
+                : FCyUEResult::Error(TEXT("InvalidParameters"), TEXT("Expected an object"));
+            if (Result.Value) Reply->SetObjectField(TEXT("result"), Result.Value);
+            else { auto E = MakeShared<FJsonObject>(); E->SetStringField(TEXT("code"), Result.Code); E->SetStringField(TEXT("message"), Result.Message); Reply->SetObjectField(TEXT("error"), E); }
+            Call->Result = CyUEJson::Stringify(Reply);
+        }
+        Call->Done->Trigger();
+    });
+    while (!Call->Done->Wait(10)) {
+        if (Runtime->bStopping.Load() || (Check && Check(Cancellation))) {
+            // Once a synchronous game-thread handler starts, keep its workspace and runtime
+            // reserved until it actually completes, including after HTTP cancellation.
+            { FScopeLock State(&Call->StateMutex); if (Call->Started) continue; Call->Cancelled.Store(true); }
+            const ANSICHAR* Message = "{\"error\":{\"code\":\"Cancelled\",\"message\":\"Native call cancelled before execution\"}}";
+            int Length = FCStringAnsi::Strlen(Message); if (uint32(Length) >= Capacity) return -1;
+            FMemory::Memcpy(Output, Message, Length); return Length;
+        }
+    }
+    FTCHARToUTF8 UTF8(*Call->Result); if (uint32(UTF8.Length()) >= Capacity) return -1;
+    FMemory::Memcpy(Output, UTF8.Get(), UTF8.Length()); return UTF8.Length();
 }
-bool FCyUEBridgeModule::Start(){
- check(IsInGameThread());if(Route.IsValid())return true;
- Token=FGuid::NewGuid().ToString(EGuidFormats::Digits)+FGuid::NewGuid().ToString(EGuidFormats::Digits);
- uint32 Port=0;
- for(uint32 Candidate=39000+FPlatformProcess::GetCurrentProcessId()%1000;Candidate<41000;++Candidate){
-#if ENGINE_MAJOR_VERSION == 4
-  // UE4's router cannot report bind failure. Skip occupied ports before acquiring it.
-  auto* Sockets=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
-  if(!Sockets)return false;
-  FSocket* Probe=Sockets->CreateSocket(NAME_Stream,TEXT("Cy MCP port check"),false);
-  if(!Probe)return false;
-  auto Address=Sockets->CreateInternetAddr();bool Valid=false;
-  Address->SetIp(TEXT("127.0.0.1"),Valid);Address->SetPort(Candidate);
-  bool Free=Valid&&Probe->Bind(*Address);Probe->Close();Sockets->DestroySocket(Probe);
-  if(!Free)continue;
-#endif
-  TArray<FString> Overrides;GConfig->GetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
-  const FString Entry=FString::Printf(TEXT("(Port=%u,BindAddress=127.0.0.1)"),Candidate);Overrides.Insert(Entry,0);
-  GConfig->SetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
-#if ENGINE_MAJOR_VERSION >= 5
-  Router=FHttpServerModule::Get().GetHttpRouter(Candidate,true);
-#else
-  Router=FHttpServerModule::Get().GetHttpRouter(Candidate);
-  // UE4 reads bind overrides at StartAllListeners, not at router creation.
-  FHttpServerModule::Get().StartAllListeners();
-#endif
-  Overrides.RemoveAt(0);GConfig->SetArray(TEXT("HTTPServer.Listeners"),TEXT("ListenerOverrides"),Overrides,GEngineIni);
-  if(Router){Port=Candidate;break;}
- }
- if(!Router)return false;
- auto Handler=[this](const FHttpServerRequest& R,const FHttpResultCallback& Reply){
-  auto Send=[&](const TSharedRef<FJsonObject>& O,int Code=200){auto Response=FHttpServerResponse::Create(CyUEJson::Stringify(O),TEXT("application/json"));Response->Code=static_cast<EHttpServerResponseCodes>(Code);Reply(MoveTemp(Response));};
-  if(!Header(R,TEXT("Origin")).IsEmpty()||Header(R,TEXT("Authorization"))!=TEXT("Bearer ")+Token){Send(Failure(TEXT("AccessDenied"),TEXT("Authenticated local companion required")),403);return true;}
-  if(R.Body.Num()>1024*1024||R.Body.Num()==0){Send(Failure(TEXT("InvalidParameters"),TEXT("Request must be 1 byte to 1 MiB")),400);return true;}
-  FUTF8ToTCHAR Converted(reinterpret_cast<const ANSICHAR*>(R.Body.GetData()),R.Body.Num());auto Request=CyUEJson::Parse(FString(Converted.Length(),Converted.Get()));
-  FString Method;if(!Request||!Request->TryGetStringField(TEXT("method"),Method)){Send(Failure(TEXT("InvalidParameters"),TEXT("method required")),400);return true;}
-  auto Out=MakeShared<FJsonObject>();
-  if(Method==TEXT("describe")){
-   Out->SetNumberField(TEXT("schemaVersion"),1);Out->SetStringField(TEXT("protocolVersion"),TEXT("1.0"));Out->SetStringField(TEXT("id"),TEXT("CyUEMCP"));Out->SetStringField(TEXT("name"),TEXT("Cy Unreal MCP"));Out->SetStringField(TEXT("version"),TEXT("0.1.0"));Out->SetStringField(TEXT("description"),TEXT("Unreal Editor operations registered through CyUEMCPSDK"));
-   Out->SetArrayField(TEXT("operations"),FCyUEMCPCoreModule::Get().Registry.Describe());
-   auto Platform=MakeShared<FJsonObject>();Platform->SetStringField(TEXT("os"),TEXT("Windows"));Platform->SetStringField(TEXT("architecture"),TEXT("x64"));Platform->SetStringField(TEXT("status"),TEXT("Experimental"));Out->SetArrayField(TEXT("platforms"),{MakeShared<FJsonValueObject>(Platform)});
-   auto Concurrency=MakeShared<FJsonObject>();Concurrency->SetStringField(TEXT("policy"),TEXT("Concurrent"));Concurrency->SetNumberField(TEXT("maxWorkers"),4);Out->SetObjectField(TEXT("concurrency"),Concurrency);
-   Send(Out);return true;
-  }
-  FString CallId;if(!Request->TryGetStringField(TEXT("callId"),CallId)||CallId.IsEmpty()){Send(Failure(TEXT("InvalidParameters"),TEXT("callId required")),400);return true;}
-  if(Method==TEXT("ack")){Receipts.Remove(CallId);Out->SetBoolField(TEXT("acknowledged"),true);Send(Out);return true;}
-  if(auto* Previous=Receipts.Find(CallId)){Send(Previous->ToSharedRef());return true;}
-  if(Method==TEXT("status")){Out->SetBoolField(TEXT("pending"),true);Send(Out);return true;}
-  FString Operation,Workspace;const TSharedPtr<FJsonObject>* Parameters=nullptr;
-  if(Method!=TEXT("invoke")||!Request->TryGetStringField(TEXT("operation"),Operation)||!Request->TryGetStringField(TEXT("workspace"),Workspace)||!Request->TryGetObjectField(TEXT("parameters"),Parameters)){Send(Failure(TEXT("InvalidParameters"),TEXT("invoke requires operation, workspace and parameters")),400);return true;}
-  if(Receipts.Num()>=1024){Send(Failure(TEXT("Busy"),TEXT("Companion must acknowledge completed calls")),503);return true;}
-  FCyUEContext Context{CallId,Workspace};auto Result=FCyUEMCPCoreModule::Get().Registry.Execute(Operation,Context,Parameters->ToSharedRef(),bAllowWrites);
-  if(Result.Value)Out->SetObjectField(TEXT("result"),Result.Value);else Out=Failure(Result.Code,Result.Message);
-  Receipts.Add(CallId,Out);Send(Out);return true;
- };
-#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 4
- Route=Router->BindRoute(FHttpPath(TEXT("/cyue/v1")),EHttpServerRequestVerbs::VERB_POST,FHttpRequestHandler::CreateLambda(MoveTemp(Handler)));
-#else
- Route=Router->BindRoute(FHttpPath(TEXT("/cyue/v1")),EHttpServerRequestVerbs::VERB_POST,MoveTemp(Handler));
-#endif
- if(!Route)return false;
- FHttpServerModule::Get().StartAllListeners();
- // Per-user runtime directory, never the project's repository. Do not log the token.
- ConnectionFile=FPaths::Combine(FPlatformProcess::UserSettingsDir(),TEXT("CyUEMCPSDK"),FString::Printf(TEXT("editor-%u.connection.json"),FPlatformProcess::GetCurrentProcessId()));
- IFileManager::Get().MakeDirectory(*FPaths::GetPath(ConnectionFile),true);
- auto Info=MakeShared<FJsonObject>();Info->SetStringField(TEXT("url"),FString::Printf(TEXT("http://127.0.0.1:%u/cyue/v1"),Port));Info->SetStringField(TEXT("token"),Token);Info->SetNumberField(TEXT("pid"),FPlatformProcess::GetCurrentProcessId());Info->SetStringField(TEXT("project"),FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
- if(!FFileHelper::SaveStringToFile(CyUEJson::Stringify(Info),*ConnectionFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){Stop();return false;}
- return true;
+TArray<TSharedPtr<FJsonValue>> MigrateProfiles() {
+    FString Saved; GConfig->GetString(TEXT("CyUEMCP"), TEXT("ProfilesV1"), Saved, GEditorPerProjectIni);
+    auto Old = CyUEJson::Parse(Saved); const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+    TArray<TSharedPtr<FJsonValue>> Result;
+    if (Old && Old->TryGetArrayField(TEXT("profiles"), Rows)) for (auto V : *Rows) {
+        auto P = V->AsObject(); if (!P) continue;
+        FString Provider, Transport; P->TryGetStringField(TEXT("connector"), Provider); P->TryGetStringField(TEXT("transport"), Transport);
+        if (Provider == TEXT("codex") && Transport != TEXT("app-server")) Provider = TEXT("codex-exec");
+        if (Provider == TEXT("local")) Provider = TEXT("llama.cpp");
+        if (Provider == TEXT("opencode")) Provider = TEXT("opencode-cli");
+        P->SetStringField(TEXT("provider"), Provider);
+        auto Settings = MakeShared<FJsonObject>(); FString Endpoint;
+        if (P->TryGetStringField(TEXT("endpoint"), Endpoint) && !Endpoint.IsEmpty()) Settings->SetStringField(TEXT("base_url"), Endpoint);
+        P->SetObjectField(TEXT("settings"), Settings); Result.Add(MakeShared<FJsonValueObject>(P));
+        if (Provider == TEXT("llama.cpp")) {
+            FString Server, Model, GPU; GConfig->GetString(TEXT("CyUEMCP"), TEXT("server"), Server, GEditorPerProjectIni); GConfig->GetString(TEXT("CyUEMCP"), TEXT("gguf"), Model, GEditorPerProjectIni); GConfig->GetString(TEXT("CyUEMCP"), TEXT("gpu"), GPU, GEditorPerProjectIni);
+            P->SetStringField(TEXT("local_engine"), Server); P->SetStringField(TEXT("local_model"), Model); P->SetNumberField(TEXT("gpu_layers"), FCString::Atoi(*GPU));
+        }
+    }
+    return Result;
 }
-void FCyUEBridgeModule::Stop(){if(Router&&Route){Router->UnbindRoute(Route);Route.Reset();}Router.Reset();if(!ConnectionFile.IsEmpty())IFileManager::Get().Delete(*ConnectionFile);Token.Empty();Receipts.Empty();}
+}
+bool FCyNativeRuntime::Start(FString& Error) {
+    auto Plugin = IPluginManager::Get().FindPlugin(TEXT("CyUEMCPSDK"));
+    if (!Plugin) { Error = TEXT("Assistant plugin resources are unavailable"); return false; }
+    const FString Path = Plugin->GetBaseDir() / TEXT("Resources/Native/Win64/CyUEModel.dll");
+    Library = FPlatformProcess::GetDllHandle(*Path);
+    if (!Library) { Error = TEXT("Native CyMCPSDK/CyUI library missing. Build Scripts/BuildNative.ps1 and package Resources/Native."); return false; }
+#define CY_LOAD(Member, Name) Member = reinterpret_cast<decltype(Member)>(FPlatformProcess::GetDllExport(Library, TEXT(Name))); if (!Member) { Error = TEXT("Native ABI export missing: ") TEXT(Name); return false; }
+    CY_LOAD(ABI, "cyue_abi_version"); CY_LOAD(Create, "cyue_service_create"); CY_LOAD(Destroy, "cyue_service_destroy");
+    CY_LOAD(Command, "cyue_service_command"); CY_LOAD(Free, "cyue_string_free"); CY_LOAD(CreateView, "cyue_view_create");
+    CY_LOAD(DestroyView, "cyue_view_destroy"); CY_LOAD(ViewCommand, "cyue_view_command"); CY_LOAD(Input, "cyue_view_input"); CY_LOAD(Frame, "cyue_view_frame");
+#undef CY_LOAD
+    if (ABI() != 1) { Error = TEXT("Native SDK ABI mismatch"); return false; }
+    auto Config = MakeShared<FJsonObject>();
+    // Project-local user storage isolates profiles/tasks from other projects and plugins.
+    Config->SetStringField(TEXT("storage"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyUEMCPSDK/Native")));
+    Config->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
+    Config->SetStringField(TEXT("version"), Plugin->GetDescriptor().VersionName);
+    Config->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe());
+    Config->SetArrayField(TEXT("profiles"), MigrateProfiles());
+    CyNativeHost Host{sizeof(CyNativeHost), 1, this, NativeInvoke}; char* NativeError = nullptr;
+    FTCHARToUTF8 JSON(*CyUEJson::Stringify(Config)); Service = Create(JSON.Get(), &Host, &NativeError);
+    if (NativeError) { Error = UTF8_TO_TCHAR(NativeError); Free(NativeError); }
+    if (!Service) return false;
+    auto Info = CyUEJson::Parse(Call(TEXT("{\"action\":\"info\"}")));
+    if (!Info) { Error = TEXT("Native SDK returned invalid endpoint information"); return false; }
+    Info->SetNumberField(TEXT("pid"), FPlatformProcess::GetCurrentProcessId());
+    Info->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
+    ConnectionFile = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("CyUEMCPSDK"), FString::Printf(TEXT("editor-%u.connection.json"), FPlatformProcess::GetCurrentProcessId()));
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(ConnectionFile), true);
+    if (!FFileHelper::SaveStringToFile(CyUEJson::Stringify(Info.ToSharedRef()), *ConnectionFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { Error = TEXT("Cannot publish editor connection descriptor"); return false; }
+    return true;
+}
+void FCyNativeRuntime::BeginStop() { FScopeLock Lifetime(&CallbackMutex); bStopping.Store(true); }
+FCyNativeRuntime::~FCyNativeRuntime() {
+    BeginStop();
+    if (!ConnectionFile.IsEmpty()) IFileManager::Get().Delete(*ConnectionFile);
+    if (Service && Destroy) Destroy(Service);
+    if (Library) FPlatformProcess::FreeDllHandle(Library);
+}
+FString FCyNativeRuntime::Call(const FString& JSON) { if (!Service) return TEXT("{}"); FTCHARToUTF8 InputJSON(*JSON); auto* Text = Command(Service, InputJSON.Get()); FString Result = UTF8_TO_TCHAR(Text); Free(Text); return Result; }
+FString FCyNativeRuntime::CallView(void* View, const FString& JSON) { FTCHARToUTF8 InputJSON(*JSON); auto* Text = ViewCommand(View, InputJSON.Get()); FString Result = UTF8_TO_TCHAR(Text); Free(Text); return Result; }
+void FCyNativeRuntime::RefreshOperations() { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("operations")); O->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe()); const FString JSON = CyUEJson::Stringify(O); if (JSON != LastOperations) { Call(JSON); LastOperations = JSON; } }
+bool FCyUEBridgeModule::Start() {
+    check(IsInGameThread()); if (Runtime) return true;
+    auto Candidate = MakeShared<FCyNativeRuntime, ESPMode::ThreadSafe>(); FString Error;
+    if (!Candidate->Start(Error)) { UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error); return false; }
+    Runtime = Candidate; return true;
+}
+void FCyUEBridgeModule::Stop() { if (Runtime) { Runtime->BeginStop(); Runtime.Reset(); } }

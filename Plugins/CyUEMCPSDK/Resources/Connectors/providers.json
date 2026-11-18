@@ -1,0 +1,864 @@
+[
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "acp",
+    "name": "Agent Client Protocol",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "api-key",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "https://api.anthropic.com/v1",
+      "credential_env": "ANTHROPIC_API_KEY",
+      "endpoint_env": "ANTHROPIC_BASE_URL",
+      "executables": [],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "anthropic",
+    "name": "Claude API",
+    "schema_version": 1,
+    "transport": "messages-sse"
+  },
+  {
+    "authentication": "native-account-unverified-until-generation",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": false,
+      "model_catalogue": true,
+      "multimodal": false,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "agy"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "native_settings": {},
+        "persistent": true,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "antigravity",
+    "name": "Antigravity",
+    "schema_version": 1,
+    "transport": "agy-stream-json"
+  },
+  {
+    "authentication": "native-account",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": false,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "claude"
+      ],
+      "local_service": false,
+      "login_arguments": [
+        "auth",
+        "login"
+      ],
+      "npm_packages": [
+        "@anthropic-ai/claude-code"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "allowed_tools": [],
+        "connect_timeout_ms": 15000,
+        "mcp_servers": {},
+        "persistent": true,
+        "setting_sources": "user",
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "claude-code",
+    "name": "Claude Code",
+    "schema_version": 1,
+    "transport": "cli-stream-json"
+  },
+  {
+    "authentication": "native-account-unverified-until-generation",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": false,
+      "model_catalogue": false,
+      "multimodal": false,
+      "persistent_process": false,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "codebuddy",
+        "cbc"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "@tencent-ai/codebuddy-code"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "allowed_tools": [],
+        "connect_timeout_ms": 15000,
+        "native_settings": {},
+        "persistent": false,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "codebuddy",
+    "name": "CodeBuddy (Tencent)",
+    "schema_version": 1,
+    "transport": "cli-stream-json"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "codebuddy",
+        "cbc"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "@tencent-ai/codebuddy-code"
+      ],
+      "settings": {
+        "acp_arguments": [
+          "--acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "codebuddy-acp",
+    "name": "CodeBuddy (ACP)",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "codex"
+      ],
+      "local_service": false,
+      "login_arguments": [
+        "login"
+      ],
+      "npm_packages": [
+        "@openai/codex"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "approval_policy": "never",
+        "connect_timeout_ms": 30000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "codex",
+    "name": "Codex",
+    "schema_version": 1,
+    "transport": "app-server-stdio"
+  },
+  {
+    "authentication": "native-account",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": false,
+      "model_catalogue": false,
+      "multimodal": false,
+      "persistent_process": false,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "codex"
+      ],
+      "local_service": false,
+      "login_arguments": [
+        "login"
+      ],
+      "npm_packages": [
+        "@openai/codex"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "codex-exec",
+    "name": "Codex (exec)",
+    "schema_version": 1,
+    "transport": "cli-exec-json"
+  },
+  {
+    "authentication": "native-account-unverified-until-generation",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": false,
+      "model_catalogue": true,
+      "multimodal": false,
+      "persistent_process": false,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "command-code",
+        "cmdc"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "command-code"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "native_settings": {},
+        "persistent": false,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "command-code",
+    "name": "Command Code",
+    "schema_version": 1,
+    "transport": "cli-agent-events-jsonl"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "command-code",
+        "cmdc"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "command-code"
+      ],
+      "settings": {
+        "acp_arguments": [
+          "acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "command-code-acp",
+    "name": "Command Code (ACP)",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "devin"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "models_arguments": [
+          "models",
+          "list",
+          "--format",
+          "json"
+        ],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "devin",
+    "name": "Devin (Cognition)",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "gemini"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "@google/gemini-cli"
+      ],
+      "settings": {
+        "acp_arguments": [
+          "--acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "gemini",
+    "name": "Gemini CLI",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "goose"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "acp_arguments": [
+          "acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "goose",
+    "name": "goose",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "kimi"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "acp_arguments": [
+          "acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "kimi",
+    "name": "Kimi Code",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "optional-api-key",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "http://127.0.0.1:8080/v1",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [],
+      "local_service": true,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "llama.cpp",
+    "name": "llama.cpp server",
+    "schema_version": 1,
+    "transport": "chat-completions-sse"
+  },
+  {
+    "authentication": "optional-api-key",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "http://127.0.0.1:1234/v1",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [],
+      "local_service": true,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "lmstudio",
+    "name": "LM Studio",
+    "schema_version": 1,
+    "transport": "chat-completions-sse"
+  },
+  {
+    "authentication": "optional-api-key",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "http://127.0.0.1:11434",
+      "credential_env": "",
+      "endpoint_env": "OLLAMA_HOST",
+      "executables": [],
+      "local_service": true,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "ollama",
+    "name": "Ollama",
+    "schema_version": 1,
+    "transport": "chat-ndjson"
+  },
+  {
+    "authentication": "api-key",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "https://api.openai.com/v1",
+      "credential_env": "OPENAI_API_KEY",
+      "endpoint_env": "OPENAI_BASE_URL",
+      "executables": [],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "openai",
+    "name": "OpenAI API",
+    "schema_version": 1,
+    "transport": "responses-sse"
+  },
+  {
+    "authentication": "optional-api-key",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "OPENAI_API_KEY",
+      "endpoint_env": "OPENAI_BASE_URL",
+      "executables": [],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "openai-compatible",
+    "name": "Compatible Chat Completions",
+    "schema_version": 1,
+    "transport": "chat-completions-sse"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "opencode"
+      ],
+      "local_service": false,
+      "login_arguments": [
+        "auth",
+        "login"
+      ],
+      "npm_packages": [
+        "opencode-ai"
+      ],
+      "settings": {
+        "acp_arguments": [
+          "acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "opencode",
+    "name": "OpenCode (ACP)",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  },
+  {
+    "authentication": "native-account-unverified-until-generation",
+    "available_capabilities": {
+      "audio_input": false,
+      "file_input": false,
+      "image_input": false,
+      "model_catalogue": true,
+      "multimodal": false,
+      "persistent_process": false,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "opencode"
+      ],
+      "local_service": false,
+      "login_arguments": [
+        "auth",
+        "login"
+      ],
+      "npm_packages": [
+        "opencode-ai"
+      ],
+      "settings": {
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "native_settings": {},
+        "persistent": false,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "opencode-cli",
+    "name": "OpenCode",
+    "schema_version": 1,
+    "transport": "cli-jsonl-v1"
+  },
+  {
+    "authentication": "api-key",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": false,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": false,
+      "resume": false,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "credential_env": "OPENROUTER_API_KEY",
+      "endpoint_env": "OPENROUTER_BASE_URL",
+      "executables": [],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [],
+      "settings": {
+        "max_output_tokens": 0,
+        "max_tool_rounds": 0,
+        "timeout_ms": 600000,
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "openrouter",
+    "name": "OpenRouter API",
+    "schema_version": 1,
+    "transport": "chat-completions-sse"
+  },
+  {
+    "authentication": "native-account-unverified-until-session",
+    "available_capabilities": {
+      "audio_input": true,
+      "file_input": true,
+      "image_input": true,
+      "model_catalogue": true,
+      "multimodal": true,
+      "persistent_process": true,
+      "resume": true,
+      "streaming": true,
+      "tools": true
+    },
+    "defaults": {
+      "base_url": "",
+      "credential_env": "",
+      "endpoint_env": "",
+      "executables": [
+        "qwen"
+      ],
+      "local_service": false,
+      "login_arguments": [],
+      "npm_packages": [
+        "@qwen-code/qwen-code"
+      ],
+      "settings": {
+        "acp_arguments": [
+          "--acp"
+        ],
+        "allow_all_actions": false,
+        "connect_timeout_ms": 15000,
+        "mcp_servers": [],
+        "turn_timeout_ms": 0
+      }
+    },
+    "id": "qwen-code",
+    "name": "Qwen Code",
+    "schema_version": 1,
+    "transport": "acp-v1-stdio"
+  }
+]

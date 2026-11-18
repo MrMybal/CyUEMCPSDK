@@ -1,5 +1,8 @@
 # CyUEMCPSDK architecture
 
+**CPPMCP / 0.2.0:** the current native architecture is documented in [CPPMCPMigration.md](CPPMCPMigration.md).
+The 0.1.x Python/CEF design below is retained as historical reference.
+
 Native version 0.1.9. Source targets: Unreal Engine 4.27 and 5.0–5.8.
 See Compatibility.md for binary availability and validation; 5.0/5.1 are not compiled.
 A version is validated only after its actual compilation and runtime checks.

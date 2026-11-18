@@ -1,4 +1,14 @@
-# CyUEMCPSDK 0.1.9
+# CyUEMCPSDK 0.2.0 — CPPMCP
+
+This branch uses the official **CyMCPSDK C++ runtime and native CyUI ChatPanel**.
+The Python companion/runtime and CEF interface have been replaced.
+Read [the native migration, build and integration guide](Docs/CPPMCPMigration.md)
+for current behavior, client migration, licensing and validation.
+Actual native build/runtime results: [CPPMCP validation](Docs/CPPMCPValidation.md).
+
+The 0.1.9 instructions below are historical and do not describe CPPMCP.
+
+## Previous 0.1.9 release
 
 Unreal SDK modules using **CyToolsCore 0.10.1** contracts and **integrated provider transports**
 with no CyAIConnectorLab dependency. Separate minimal host plugin: **CyUEMCP**.

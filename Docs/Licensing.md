@@ -1,5 +1,9 @@
 # Licensing and redistribution
 
+**CPPMCP / 0.2.0:** current distribution links the official MIT CyMCPSDK and CyUI native libraries.
+See [native distribution notices](CPPMCPMigration.md#licensing-and-embedding). BuildNative.ps1 stages their actual
+full license texts and third-party notices in root LICENCES. The older bundle notices below are historical.
+
 CyUEMCPSDK 0.1.8 is distributed under MIT in [LICENSE](../LICENSE).
 This covers original C++ modules, assistant UI, Python companion, scripts and
 documentation, including the CyUEMCP reference host. Incorporated third-party

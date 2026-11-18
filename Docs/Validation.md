@@ -1,5 +1,8 @@
 # Validation — 0.1.5
 
+For the current native CPPMCP branch, read [CPPMCPValidation.md](CPPMCPValidation.md).
+The 0.1.x evidence below describes the previous implementation.
+
 Run `Runtime/python/Scripts/python -m pytest Tests -q` after setup and installation
 of pytest. The 26 automated tests cover bridge contracts, provider fixtures, profiles,
 permissions, multiple conversations and task ownership.

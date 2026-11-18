@@ -1,6 +1,7 @@
-param([string[]]$Versions=@('4.27','5.0','5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8'),[Parameter(Mandatory=$true)][string]$EngineRoot)
+param([string[]]$Versions=@('4.27','5.0','5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8'),[Parameter(Mandatory=$true)][string]$EngineRoot,[switch]$SkipNative)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+if(!$SkipNative){ & "$PSScriptRoot/BuildNative.ps1" }
 foreach($Version in $Versions){
  if($Version -notin @('4.27','5.0','5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8')) { throw "Unsupported engine target: $Version" }
  if(!(Test-Path -LiteralPath "$EngineRoot/UE_$Version/Engine/Build/BatchFiles/Build.bat")) { throw "UE $Version is not installed under EngineRoot. Select installed versions explicitly; see Docs/Compatibility.md." }

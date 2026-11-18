@@ -1,0 +1,16 @@
+Native CPPMCP components
+
+CyUEMCPSDK 0.2.0 (MIT), Copyright (c) 2026 Cyberalien
+https://github.com/MrMybal/CyUEMCPSDK
+See Docs/CPPMCPMigration.md in this source distribution.
+
+CyMCPSDK 0.5.6 (MIT)
+https://github.com/MrMybal/CyMCPSDK
+https://github.com/MrMybal/CyMCPSDK/blob/main/Docs/Integration.md
+
+CyUI 1.2.0 (MIT)
+https://github.com/MrMybal/CyUI
+https://github.com/MrMybal/CyUI/blob/main/docs/AI_GUIDE.md
+
+Keep the full component license texts and applicable third-party notices in this directory.
+These notices do not replace or relicense the host plugin's own code/license.

@@ -1,9 +1,9 @@
 {
   "FileVersion": 3,
-  "Version": 10,
-  "VersionName": "0.1.9",
+  "Version": 20,
+  "VersionName": "0.2.0",
   "FriendlyName": "Cy Unreal MCP SDK",
-  "Description": "CyTools conventions, modular Unreal bridge and assistant.",
+  "Description": "Native CyMCPSDK operations, MCP and CyUI assistant. No Python or browser runtime.",
   "Category": "Cyberalien",
   "CreatedBy": "Cyberalien",
   "CanContainContent": false,
@@ -21,11 +21,6 @@
     },
     {
       "Name": "CyUEAssistant",
-      "Type": "Editor",
-      "LoadingPhase": "None"
-    },
-    {
-      "Name": "CyUELocalInference",
       "Type": "Editor",
       "LoadingPhase": "None"
     }

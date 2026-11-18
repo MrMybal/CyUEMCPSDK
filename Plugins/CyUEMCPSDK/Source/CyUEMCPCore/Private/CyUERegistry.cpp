@@ -21,7 +21,7 @@ bool FCyUERegistry::Register(FName Owner,const TSharedRef<FJsonObject>& D,bool M
  check(IsInGameThread());FString Id;
  if(Owner.IsNone()||!D->TryGetStringField(TEXT("id"),Id)||Id.IsEmpty()||Operations.Contains(Id)||!D->HasTypedField<EJson::Object>(TEXT("inputSchema"))||!D->HasTypedField<EJson::Object>(TEXT("outputSchema"))||!Handler){Error=TEXT("Invalid or duplicate CyTools operation");return false;}
  // A native delegate is synchronous on the game thread. Never advertise mid-handler cancellation.
- D->SetBoolField(TEXT("canCancel"),false);D->SetBoolField(TEXT("canRunAsync"),true);D->SetBoolField(TEXT("supportsProgress"),false);
+ D->SetBoolField(TEXT("mutates"),Mutates);D->SetBoolField(TEXT("canCancel"),false);D->SetBoolField(TEXT("canRunAsync"),true);D->SetBoolField(TEXT("supportsProgress"),false);
  D->SetArrayField(TEXT("supportedBackends"),{});
  TArray<TSharedPtr<FJsonValue>> Permissions;const TArray<TSharedPtr<FJsonValue>>* Declared=nullptr;if(D->TryGetArrayField(TEXT("permissions"),Declared))Permissions=*Declared;Permissions.Add(MakeShared<FJsonValueString>(Mutates?TEXT("ue.write"):TEXT("ue.read")));D->SetArrayField(TEXT("permissions"),Permissions);
  Operations.Add(Id,{Owner,D,Mutates,MoveTemp(Handler)});return true;

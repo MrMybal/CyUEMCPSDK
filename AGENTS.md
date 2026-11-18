@@ -1,4 +1,6 @@
 # CyUEMCPSDK
+On branch CPPMCP, the user's explicit migration request replaces the legacy CyToolsCore/Python/CEF dependency instructions below with the official CyMCPSDK C++ runtime and native CyUI ChatPanel. Read Docs/CPPMCPMigration.md for this branch's architecture and client migration. Use Scripts/BuildNative.ps1 / CTest for native tests and Scripts/Build.ps1 for Unreal builds; one native SDK service replaces the companion, and bundled native binaries replace the Python installer. Preserve all authentication, transaction, asset ownership, module separation, licensing, host integration and honest validation requirements below.
+
 Use the installed CyToolsCore Python runtime and schemas; do not copy or fork them.
 Read README.md and Docs/Architecture.md. Keep Editor code out of Runtime modules.
 No business parameter supplies authenticated identity. No arbitrary eval/console commands.

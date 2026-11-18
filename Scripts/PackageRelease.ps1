@@ -1,0 +1,50 @@
+param([Parameter(Mandatory)][string[]]$Versions,[string]$Output=(Join-Path $PSScriptRoot '../dist/CPPMCP'))
+$ErrorActionPreference='Stop'
+$Root=Split-Path $PSScriptRoot -Parent
+$Names=@('CyUEMCPSDK','CyUEMCP')
+New-Item -ItemType Directory -Force -Path $Output | Out-Null
+foreach($Version in $Versions){
+ if($Version -notin @('4.27','5.0','5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8')){throw "Unsupported target $Version"}
+ $Stage=Join-Path $Output ('stage-UE'+$Version+'-'+[guid]::NewGuid().ToString('N'))
+ New-Item -ItemType Directory -Path $Stage | Out-Null
+ $Inventory=[ordered]@{}
+ foreach($Name in $Names){
+  $Source=Join-Path "$Root/Plugins" $Name
+  $Built=Join-Path "$Root/Builds/UE$Version/Plugins" $Name
+  $Target=Join-Path $Stage $Name
+  $Descriptor=Get-Content -LiteralPath "$Source/$Name.uplugin" -Raw | ConvertFrom-Json
+  $BuildDescriptor=Get-Content -LiteralPath "$Built/$Name.uplugin" -Raw | ConvertFrom-Json
+  if($BuildDescriptor.VersionName -ne $Descriptor.VersionName){throw "Stale build for UE $Version"}
+  $Modules=Get-ChildItem -LiteralPath "$Built/Binaries/Win64" -Filter '*Editor.modules'
+  if($Modules.Count -ne 1){throw "No unique built module manifest: UE $Version $Name"}
+  $ModuleInfo=Get-Content -LiteralPath $Modules[0].FullName -Raw | ConvertFrom-Json
+  if(!$ModuleInfo.BuildId){throw 'Unverified engine build ID'}
+  New-Item -ItemType Directory -Path "$Target/Binaries/Win64" -Force | Out-Null
+  foreach($Folder in @('Source','Resources','Config','LICENCES')){if(Test-Path -LiteralPath "$Source/$Folder"){Copy-Item -LiteralPath "$Source/$Folder" -Destination $Target -Recurse}}
+  foreach($File in @("$Name.uplugin",'LICENSE')){Copy-Item -LiteralPath "$Source/$File" -Destination $Target}
+  foreach($SourceFile in Get-ChildItem -LiteralPath "$Source/Source" -File -Recurse){
+   $Relative=$SourceFile.FullName.Substring($Source.Length+1)
+   $BuildFile=Join-Path $Built $Relative
+   if(!(Test-Path -LiteralPath $BuildFile) -or (Get-FileHash -LiteralPath $SourceFile.FullName).Hash -ne (Get-FileHash -LiteralPath $BuildFile).Hash){throw "Stale compiled source: UE $Version $Relative"}
+  }
+  Copy-Item -LiteralPath $Modules[0].FullName -Destination "$Target/Binaries/Win64"
+  foreach($Entry in $ModuleInfo.Modules.PSObject.Properties){Copy-Item -LiteralPath (Join-Path "$Built/Binaries/Win64" $Entry.Value) -Destination "$Target/Binaries/Win64"}
+ }
+ foreach($Required in @('CyUEModel.dll','CyUEMCPRelay.exe')){
+  $Binary=Join-Path $Stage "CyUEMCPSDK/Resources/Native/Win64/$Required"
+  if(!(Test-Path -LiteralPath $Binary)){throw "Missing native runtime: $Required"}
+  $BuiltBinary=Join-Path $Root "Builds/UE$Version/Plugins/CyUEMCPSDK/Resources/Native/Win64/$Required"
+  if((Get-FileHash -LiteralPath $Binary).Hash -ne (Get-FileHash -LiteralPath $BuiltBinary).Hash){throw "Runtime does not match UE $Version validation"}
+ }
+ foreach($File in Get-ChildItem -LiteralPath $Stage -File -Recurse){
+  if($File.Extension -in @('.py','.pyc','.pdb') -or $File.Name -eq 'assistant-win64-cp313.zip'){throw "Legacy/debug payload in package: $($File.Name)"}
+  $Relative=$File.FullName.Substring($Stage.Length+1).Replace('\','/')
+  $Inventory[$Relative]=(Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+ }
+ @{format='plugin-folders/native-1';engine=$Version;version=$Descriptor.VersionName;files=$Inventory} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$Stage/validation.json" -Encoding utf8
+ $Archive=Join-Path $Output "CyUEMCPSDK-$($Descriptor.VersionName)-UE$Version-Win64.zip"
+ if(Test-Path -LiteralPath $Archive){throw "Refusing to replace existing package: $Archive"}
+ Compress-Archive -Path "$Stage/*" -DestinationPath $Archive -CompressionLevel Optimal
+ Write-Output $Archive
+ # Keep the staging folder for review; do not perform recursive cleanup here.
+}
