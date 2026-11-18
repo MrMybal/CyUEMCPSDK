@@ -14,6 +14,8 @@
 #include "Interfaces/IPluginManager.h"
 #include "LevelEditorViewport.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
@@ -79,11 +81,21 @@ class SCyNativeAssistant : public SLeafWidget
         if (W > 16384 || H > 16384) return;
         auto* Previous = Self.Textures.Find(Id);
         auto Item = Previous ? *Previous : MakeShared<FCyTexture>();
-        if (!Item->Texture || Item->Texture->GetSizeX() != W || Item->Texture->GetSizeY() != H) {
+        const bool Create = !Item->Texture || Item->Texture->GetSizeX() != W || Item->Texture->GetSizeY() != H;
+        if (Create) {
             if (Item->Texture) Item->Texture->RemoveFromRoot();
             Item->Texture = UTexture2D::CreateTransient(W, H, PF_R8G8B8A8); if (!Item->Texture) return;
-            Item->Texture->AddToRoot(); Item->Texture->SRGB = false; Item->Texture->Filter = TF_Bilinear;
+            // Native RGBA frames contain display-encoded colors. Slate applies the output gamma.
+            Item->Texture->AddToRoot(); Item->Texture->SRGB = true; Item->Texture->Filter = TF_Bilinear;
             Item->Brush.SetResourceObject(Item->Texture); Item->Brush.ImageSize = FVector2D(W, H);
+        }
+        if (!Create) {
+            // Video frames update the existing GPU texture; no per-frame resource recreation.
+            auto* Bytes = new uint8[SIZE_T(W) * H * 4]; FMemory::Memcpy(Bytes, RGBA, SIZE_T(W) * H * 4);
+            auto* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, W, H);
+            Item->Texture->UpdateTextureRegions(0, 1, Region, W * 4, 4, Bytes,
+                [](uint8* Data, const FUpdateTextureRegion2D* Area) { delete[] Data; delete Area; });
+            return;
         }
 #if ENGINE_MAJOR_VERSION >= 5
         auto& Mip = Item->Texture->GetPlatformData()->Mips[0];
@@ -236,9 +248,77 @@ void BeginNativeTest(FAutomationTestBase* Test, bool Live) {
     FSlateApplication::Get().AddWindow(WindowA.ToSharedRef()); FSlateApplication::Get().AddWindow(WindowB.ToSharedRef());
     Test->AddCommand(new FCyUIWait(Test, Live));
 }
+void MediaScreenshot(FAutomationTestBase* Test, const TSharedPtr<SWindow>& Window, const TCHAR* Name) {
+    TArray<FColor> Pixels; FIntVector Size;
+    const bool Captured = FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size);
+    Test->TestTrue(TEXT("Native preview screenshot captured"), Captured);
+    if (Captured) { TArray<uint8> PNG; FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG); Test->TestTrue(TEXT("Preview screenshot saved"), FFileHelper::SaveArrayToFile(PNG, *(FPaths::ProjectSavedDir() / Name))); }
+}
+class FCyMediaWait : public IAutomationLatentCommand {
+    FAutomationTestBase* Test; FString Directory; int Stage = 0; double Started, Changed; double MeshFrame = 0, VideoFrame = 0;
+    void Open(const TSharedPtr<SCyNativeAssistant>& Widget, const TCHAR* File) { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("preview_file")); O->SetStringField(TEXT("path"), Directory / File); Widget->Command(O); }
+    void Next() { ++Stage; Changed = FPlatformTime::Seconds(); }
+    bool Finish() {
+        if (WindowA) WindowA->RequestDestroyWindow(); TestA.Reset(); WindowA.Reset();
+        if (WindowB) WindowB->RequestDestroyWindow(); TestB.Reset(); WindowB.Reset(); return true;
+    }
+public:
+    FCyMediaWait(FAutomationTestBase* In, FString Path) : Test(In), Directory(MoveTemp(Path)), Started(FPlatformTime::Seconds()), Changed(Started) {}
+    bool Update() override {
+        if (FPlatformTime::Seconds() - Started > 45) { Test->AddError(FString::Printf(TEXT("Native media stage %d timed out"), Stage)); return Finish(); }
+        auto A = CyUEJson::Parse(TestA->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
+        auto B = CyUEJson::Parse(TestB->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
+        for (auto State : {A, B}) { FString Error; if (State && State->TryGetStringField(TEXT("error"), Error) && !Error.IsEmpty()) { Test->AddError(TEXT("Native media error: ") + Error); return Finish(); } }
+        auto Ready = [](const TSharedPtr<FJsonObject>& State) { bool Value = false; return State && State->TryGetBoolField(TEXT("ready"), Value) && Value; };
+        const double Elapsed = FPlatformTime::Seconds() - Changed;
+        if (Stage == 0 && TestA->GeometryCount() && TestB->GeometryCount()) { Open(TestA, TEXT("tone.wav")); Open(TestB, TEXT("cube.glb")); Next(); }
+        else if (Stage == 1 && Ready(A) && Ready(B) && B->GetNumberField(TEXT("frame")) > 0 && Elapsed > .3) {
+            Test->TestTrue(TEXT("WAV duration decoded"), A->GetNumberField(TEXT("duration")) > 1.9);
+            Test->TestEqual(TEXT("Textured GLB triangles"), B->GetNumberField(TEXT("triangles")), 12.);
+            MediaScreenshot(Test, WindowB, TEXT("CyUI-3D.png")); MeshFrame = B->GetNumberField(TEXT("frame"));
+            TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"mute\":true,\"volume\":0.25,\"play\":true}")));
+            TestB->Command(FString(TEXT("{\"action\":\"preview_control\",\"yaw\":1.5,\"distance\":2.2,\"light\":1}"))); Next();
+        } else if (Stage == 2 && Elapsed > .4) {
+            Test->TestTrue(TEXT("Native WAV clock advances"), A->GetNumberField(TEXT("position")) > .05);
+            Test->TestTrue(TEXT("Native volume applied"), FMath::Abs(A->GetNumberField(TEXT("volume")) - .25) < .02);
+            Test->TestTrue(TEXT("Mesh orbit and lighting render new frame"), B->GetNumberField(TEXT("frame")) > MeshFrame);
+            MediaScreenshot(Test, WindowA, TEXT("CyUI-Audio.png")); MediaScreenshot(Test, WindowB, TEXT("CyUI-3D-Orbit.png"));
+            TestA->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); Open(TestA, TEXT("motion.mp4")); Next();
+        } else if (Stage == 3 && Ready(A) && A->GetNumberField(TEXT("frame")) > 0 && Elapsed > .3) {
+            Test->TestEqual(TEXT("Native MP4 frame width"), A->GetNumberField(TEXT("width")), 320.);
+            Test->TestTrue(TEXT("Native MP4 duration"), A->GetNumberField(TEXT("duration")) > 2.9);
+            VideoFrame = A->GetNumberField(TEXT("frame")); TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"mute\":true,\"play\":true}"))); Next();
+        } else if (Stage == 4 && Elapsed > .5) {
+            Test->TestTrue(TEXT("MP4 clock and GPU texture advance in Slate"), A->GetNumberField(TEXT("position")) > .1 && A->GetNumberField(TEXT("frame")) > VideoFrame);
+            MediaScreenshot(Test, WindowA, TEXT("CyUI-Video.png"));
+            TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"play\":false,\"seek\":1.5}"))); Next();
+        } else if (Stage == 5 && Elapsed > .35) {
+            Test->TestTrue(TEXT("Video pause/seek applied"), !A->GetBoolField(TEXT("playing")) && FMath::Abs(A->GetNumberField(TEXT("position")) - 1.5) < .15);
+            TestA->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); Open(TestA, TEXT("checker.png")); Next();
+        } else if (Stage == 6 && Ready(A) && A->GetNumberField(TEXT("frame")) > 0 && Elapsed > .2) {
+            Test->TestEqual(TEXT("Existing native image preview preserved"), A->GetStringField(TEXT("kind")), FString(TEXT("image")));
+            WindowA->RequestDestroyWindow(); TestA.Reset(); WindowA.Reset();
+            Test->TestTrue(TEXT("Closing media host preserves independent model view"), Ready(B));
+            TestB->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); auto Closed = CyUEJson::Parse(TestB->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
+            Test->TestTrue(TEXT("Closing preview releases active session"), Closed && !Closed->GetBoolField(TEXT("active"))); return Finish();
+        }
+        return false;
+    }
+};
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeCyUI, "CyUEMCP.Assistant.NativeCyUI", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FCyNativeCyUI::RunTest(const FString&) { BeginNativeTest(this, false); return true; }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeLive, "CyUEMCP.Assistant.LiveConversation", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FCyNativeLive::RunTest(const FString&) { BeginNativeTest(this, true); return true; }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeMedia, "CyUEMCP.Assistant.MediaPreviews", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCyNativeMedia::RunTest(const FString&) {
+    FString Directory; if (!FParse::Value(FCommandLine::Get(), TEXT("CyMediaFixtureDir="), Directory) || !IFileManager::Get().FileExists(*(Directory / TEXT("motion.mp4")))) { AddError(TEXT("Generate native fixtures and pass -CyMediaFixtureDir=<directory>")); return false; }
+    FCyAssistantContext A; A.Id = TEXT("media:A"); A.Label = TEXT("CyUI native media");
+    FCyAssistantContext B; B.Id = TEXT("media:B"); B.Label = TEXT("CyUI native 3D");
+    TestA = SNew(SCyNativeAssistant).Context(A); TestB = SNew(SCyNativeAssistant).Context(B);
+    WindowA = SNew(SWindow).Title(FText::FromString(A.Label)).ClientSize(FVector2D(920, 680))[TestA.ToSharedRef()];
+    WindowB = SNew(SWindow).Title(FText::FromString(B.Label)).ClientSize(FVector2D(920, 680))[TestB.ToSharedRef()];
+    FSlateApplication::Get().AddWindow(WindowA.ToSharedRef()); FSlateApplication::Get().AddWindow(WindowB.ToSharedRef());
+    AddCommand(new FCyMediaWait(this, Directory)); return true;
+}
 #endif

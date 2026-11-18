@@ -34,4 +34,18 @@ foreach($Entry in @(@('LICENSE','CyUI-MIT.txt'),@('third_party/imgui/LICENSE.txt
 foreach($Entry in @(@('nlohmann/LICENSE.MIT','nlohmann-json-MIT.txt'),@('httplib/LICENSE','cpp-httplib-MIT.txt'),@('picosha2/LICENSE','PicoSHA2-MIT.txt'))) {
  Copy-Item -LiteralPath (Join-Path "$SDKRoot/third_party" $Entry[0]) -Destination (Join-Path $Notices $Entry[1]) -Force
 }
+$Assimp=Join-Path $Build '_deps/cyue_assimp-src'
+foreach($Entry in @(@('LICENSE','Assimp-BSD.txt'),@('contrib/clipper/License.txt','Assimp-Clipper.txt'),@('contrib/earcut-hpp/LICENSE','Assimp-Earcut.txt'),@('contrib/openddlparser/LICENSE','Assimp-OpenDDL.txt'),@('contrib/poly2tri/LICENSE','Assimp-Poly2Tri.txt'),@('contrib/pugixml/LICENSE.md','Assimp-PugiXML.txt'),@('contrib/rapidjson/license.txt','Assimp-RapidJSON.txt'),@('contrib/zlib/LICENSE','Assimp-Zlib.txt'))) {
+ Copy-Item -LiteralPath (Join-Path $Assimp $Entry[0]) -Destination (Join-Path $Notices $Entry[1]) -Force
+}
+# These upstream components carry their full license in a source header.
+foreach($Entry in @(@('contrib/Open3DGC/o3dgcCommon.h','Assimp-Open3DGC.txt'),@('contrib/unzip/unzip.h','Assimp-Minzip.txt'),@('contrib/utf8cpp/source/utf8.h','Assimp-UTF8.txt'))) {
+ $Header=Get-Content -LiteralPath (Join-Path $Assimp $Entry[0]) -Raw
+ $End=$Header.IndexOf('*/'); if($End -lt 0){throw "Missing upstream license in $($Entry[0])"}
+ $Header.Substring(0,$End+2) | Set-Content -LiteralPath (Join-Path $Notices $Entry[1]) -Encoding utf8
+}
+$Header=Get-Content -LiteralPath "$Assimp/contrib/Open3DGC/o3dgcArithmeticCodec.h" -Raw
+$Header.Substring(0,$Header.IndexOf('#ifndef')) | Set-Content -LiteralPath "$Notices/Assimp-ArithmeticCodec.txt" -Encoding utf8
+$Header=Get-Content -LiteralPath "$Assimp/contrib/stb/stb_image.h" -Raw
+$Header.Substring($Header.LastIndexOf('/*')) | Set-Content -LiteralPath "$Notices/Assimp-STB.txt" -Encoding utf8
 Write-Output 'Native CyMCPSDK/CyUI runtime and notices staged. No Python/CEF installation is required.'

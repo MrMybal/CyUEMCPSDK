@@ -16,7 +16,9 @@ Use Visual Studio 2022 C++ tools, Windows SDK and CMake 3.24+:
 ```
 
 The native build consumes the real upstream `CyMCP::Core`, `MCP`, `AI`, `Local` and `ChatUI`
-targets and `CyUI::DocumentViews`. It does not copy/fork their implementations or modify either checkout.
+targets and `CyUI::DocumentViews`, `Media` and `Viewport`. It does not copy/fork their implementations or modify either checkout.
+The preview adapter links the official, hash-pinned Assimp 6.0.2 release statically; the first native
+build downloads it through CMake. Decoding and rendering use installed Windows components.
 The end-user plugin carries `Resources/Native/Win64/CyUEModel.dll` and `CyUEMCPRelay.exe`.
 No Python, venv, companion process, browser, Node, runtime ZIP installation or developer checkout is required.
 The native ABI version is checked before loading. Native source targets remain Windows x64 Editor,
@@ -65,7 +67,8 @@ The native composer/transcript provides Markdown, code, tables, selection, copy/
 Files can be picked/dropped; assets are object references, not copied `.uasset` packages. The camera
 stages a viewport PNG for explicit sending. Context and references are labeled metadata, not system
 instructions or permission grants. Provider capability validation determines accepted input.
-The former browser video/audio playback and 3D viewer are not supplied by the native adapter.
+Audio/video playback and self-contained GLB/OBJ/STL viewing are implemented in the native adapter;
+see [NativePreviews.md](NativePreviews.md). Previewing a file does not send it to a model.
 Do not infer model perception or tool access from an attachment card or catalogue entry.
 
 ## External clients and task ownership
@@ -95,7 +98,8 @@ inputs, existing model weights and exported results are never deleted by task cl
 
 Distribute root `LICENCES` with complete SDK, CyMCPSDK, CyUI and applicable third-party texts.
 `BuildNative.ps1` copies the actual upstream notices for Dear ImGui, MD4C, JSON, cpp-httplib, PicoSHA2,
-Lexilla/Scintilla/SciTE and JetBrains Mono. Preserve the target plugin's own license.
+Lexilla/Scintilla/SciTE, JetBrains Mono and Assimp with its applicable bundled dependencies.
+Preserve the target plugin's own license. No Cy3DView application code is used.
 Upstreams: https://github.com/MrMybal/CyMCPSDK and https://github.com/MrMybal/CyUI.
 The SDK remains MIT, Copyright (c) 2026 Cyberalien.
 
@@ -109,7 +113,7 @@ The business plugin must work without AI accounts/weights. Reuse its existing in
 The host test uses actual MCP transport, schema rejection, private task import/export/cleanup,
 two CyUI contexts, dynamic font geometry and independent streamed conversations over an HTTP fixture.
 Fixtures do not prove live account compatibility. Native Unreal automation includes
-`CyUEMCP.Assistant.NativeCyUI` and `CyUEMCP.Assistant.LiveConversation`; the latter consumes real
+`CyUEMCP.Assistant.NativeCyUI`, `CyUEMCP.Assistant.MediaPreviews` and `CyUEMCP.Assistant.LiveConversation`; the latter consumes real
 provider usage. Screenshots go to the isolated host project's Saved directory.
 Actual engine/live results are recorded in [CPPMCPValidation.md](CPPMCPValidation.md); missing engines remain untested.
 

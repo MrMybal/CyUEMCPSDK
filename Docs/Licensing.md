@@ -1,6 +1,7 @@
 # Licensing and redistribution
 
-**CPPMCP / 0.2.0:** current distribution links the official MIT CyMCPSDK and CyUI native libraries.
+**CPPMCP / 0.2.1:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
+plus BSD Assimp 6.0.2 and its applicable bundled dependencies for native 3D previews.
 See [native distribution notices](CPPMCPMigration.md#licensing-and-embedding). BuildNative.ps1 stages their actual
 full license texts and third-party notices in root LICENCES. The older bundle notices below are historical.
 

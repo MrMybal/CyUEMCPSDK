@@ -1,6 +1,6 @@
 Native CPPMCP components
 
-CyUEMCPSDK 0.2.0 (MIT), Copyright (c) 2026 Cyberalien
+CyUEMCPSDK 0.2.1 (MIT), Copyright (c) 2026 Cyberalien
 https://github.com/MrMybal/CyUEMCPSDK
 See Docs/CPPMCPMigration.md in this source distribution.
 
@@ -14,3 +14,13 @@ https://github.com/MrMybal/CyUI/blob/main/docs/AI_GUIDE.md
 
 Keep the full component license texts and applicable third-party notices in this directory.
 These notices do not replace or relicense the host plugin's own code/license.
+
+Assimp 6.0.2 (BSD-3-Clause), static OBJ/STL/glTF importers only
+https://github.com/assimp/assimp/tree/v6.0.2
+Official release source SHA-256:
+d1822d9a19c9205d6e8bc533bf897174ddb360ce504680f294170cc1d6319751
+Assimp-*.txt contains the original upstream licenses and applicable bundled notices.
+No Cy3DView application code is copied or linked.
+
+Windows Media Foundation, Direct3D 11 and WIC use the installed Windows components.
+No codec binaries, Python runtime, browser engine or external renderer are distributed.
