@@ -62,7 +62,7 @@ void Task::finish() {
 Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     root = std::filesystem::u8path(config.at("storage").get<std::string>());
     project = std::filesystem::u8path(config.at("project").get<std::string>());
-    version = config.value("version", std::string("0.2.0"));
+    version = config.value("version", std::string("0.2.1"));
     private_directory(root); private_directory(root / "tasks"); private_directory(root / "exports");
     descriptors = config.value("operations", Json::array());
     if (std::filesystem::exists(root / "profiles.json"))

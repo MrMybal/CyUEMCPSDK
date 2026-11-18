@@ -1,4 +1,5 @@
 #include "CyNativeABI.h"
+#include "preview_fixtures.hpp"
 #include <cymcp/mcp.hpp>
 #include <filesystem>
 #include <fstream>
@@ -68,6 +69,25 @@ int main() {
         for (int n = 0; n < 3; ++n) { cyue_view_frame(a, 920, 680, .016f, texture, sink, &draws); cyue_view_frame(b, 920, 680, .016f, texture, sink, &draws); }
         require(draws > 0, "Real CyUI draw geometry and dynamic fonts");
         require(view(a, {{"action", "state"}}).at("draft") == "draft A", "View A draft");
+        const auto fixtures = storage / "fixtures"; write_preview_fixtures(fixtures);
+        auto preview = [&](void* v, const char* name, bool pixels) {
+            view(v, {{"action", "preview_file"}, {"path", path_utf8(fixtures / name)}});
+            for (int n = 0; n < 1000; ++n) {
+                cyue_view_frame(v, 920, 680, .016f, texture, sink, &draws);
+                auto s = view(v, {{"action", "preview_state"}}); require(s.value("error", "").empty(), "Preview through native CyUI ABI");
+                if (s.value("ready", false) && (!pixels || s.value("frame", uint64_t(0)) > 0)) return s;
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            throw std::runtime_error("CyUI preview timed out");
+        };
+        auto cube = preview(a, "cube.glb", true); require(cube.at("triangles") == 12 && cube.at("width") > 0, "GLB texture reaches CyUI draw adapter");
+        auto movie = preview(b, "motion.mp4", true); require(movie.at("duration") > 2.9, "MP4 first frame reaches independent CyUI view");
+        view(a, {{"action", "preview_close"}}); cyue_view_frame(a, 920, 680, .016f, texture, sink, &draws);
+        require(!view(a, {{"action", "preview_state"}}).value("active", true) && view(b, {{"action", "preview_state"}}).value("ready", false), "Closing mesh leaves independent video ready");
+        view(b, {{"action", "preview_control"}, {"mute", true}, {"play", true}});
+        std::this_thread::sleep_for(std::chrono::milliseconds(250)); cyue_view_frame(b, 920, 680, .016f, texture, sink, &draws);
+        require(view(b, {{"action", "preview_state"}}).at("position") > .05, "Video controls cross the native ABI");
+        view(b, {{"action", "preview_close"}});
         view(a, {{"action", "asset"}, {"reference", {{"path", "/Game/Fixture.Fixture"}, {"name", "Fixture"}, {"class", "Material"}}}});
         view(a, {{"action", "send"}, {"text", "first turn"}});
         view(b, {{"action", "send"}, {"text", "independent turn"}});

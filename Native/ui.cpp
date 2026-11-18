@@ -1,4 +1,5 @@
 #include "host.hpp"
+#include "preview.hpp"
 #include <cyui/Core.h>
 #include <cyui/modules/DocumentViews.h>
 #include <algorithm>
@@ -163,6 +164,24 @@ class HostProvider final : public Provider {
     }
     void disconnect() noexcept override { native_->disconnect(); }
 };
+std::string preview_message(const std::string& code) {
+    const char* message = "The preview could not be opened.";
+    if (code == "UnsupportedMediaFormat" || code == "MediaOpenFailed") message = "This media format or codec is unavailable on this computer.";
+    else if (code == "MediaFoundationUnavailable") message = "Windows Media Foundation is required for audio and video previews.";
+    else if (code == "InvalidModel") message = "This model is invalid or cannot be imported.";
+    else if (code == "ExternalModelResourceBlocked") message = "Use a self-contained GLB. External model resources are not loaded.";
+    else if (code == "PreviewTooLarge" || code == "ContextTooLarge" || code == "ModelTooComplex" || code == "PreviewMemoryLimit") message = "The attachment exceeds the preview limits.";
+    else if (code == "MediaOpenTimedOut") message = "The media decoder did not become ready in time.";
+    else if (code == "PreviewDeviceUnavailable" || code == "MediaDeviceUnavailable") message = "A graphics device could not be created for this preview.";
+    else if (code == "ModelTextureUnavailable") message = "An embedded model texture could not be decoded.";
+    else if (code == "FileError" || code == "UnsafePath" || code == "AttachmentUnavailable") message = "The attachment file is unavailable.";
+    return cyui::tr(message);
+}
+bool sdk_file_attachment(const std::filesystem::path& path) {
+    auto ext = path.extension().string(); std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    static const std::set<std::string> types{".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf", ".wav", ".mp3", ".txt", ".md", ".json"};
+    return types.contains(ext);
+}
 void translations() {
     static std::once_flag once;
     std::call_once(once, [] { cyui::registerTranslations("fr", {
@@ -184,16 +203,46 @@ void translations() {
         {"Connection verified; generation has not been tested.", "Connexion vérifiée ; la génération n’a pas été testée."},
         {"Checking connection", "Vérification de la connexion"}, {"Save", "Enregistrer"}, {"Saved", "Enregistré"},
         {"Save attachment", "Enregistrer la pièce jointe"}, {"Plan mode", "Mode plan"},
+        {"Enlarge preview", "Agrandir l’aperçu"}, {"Restore preview", "Réduire l’aperçu"}, {"Close preview", "Fermer l’aperçu"},
+        {"Preview file", "Aperçu d’un fichier"}, {"Loading preview...", "Chargement de l’aperçu…"},
+        {"Local previews (not sent to the model)", "Aperçus locaux (non envoyés au modèle)"},
+        {"Studio lights", "Éclairage studio"}, {"Sunlight", "Lumière du soleil"}, {"Neutral", "Neutre"}, {"Frame model", "Recadrer le modèle"},
+        {"Drag to orbit; middle drag to pan; wheel to zoom", "Glisser pour tourner ; bouton central pour déplacer ; molette pour zoomer"}, {"triangles", "triangles"},
+        {"The preview could not be opened.", "Impossible d’ouvrir l’aperçu."},
+        {"This media format or codec is unavailable on this computer.", "Ce format ou codec multimédia est indisponible sur cet ordinateur."},
+        {"Windows Media Foundation is required for audio and video previews.", "Windows Media Foundation est nécessaire aux aperçus audio et vidéo."},
+        {"This model is invalid or cannot be imported.", "Ce modèle est invalide ou ne peut pas être importé."},
+        {"Use a self-contained GLB. External model resources are not loaded.", "Utilisez un GLB autonome. Les ressources externes du modèle ne sont pas chargées."},
+        {"The attachment exceeds the preview limits.", "La pièce jointe dépasse les limites de l’aperçu."},
+        {"The media decoder did not become ready in time.", "Le décodeur multimédia n’est pas devenu prêt à temps."},
+        {"A graphics device could not be created for this preview.", "Impossible de créer un périphérique graphique pour cet aperçu."},
+        {"An embedded model texture could not be decoded.", "Une texture intégrée au modèle n’a pas pu être décodée."},
+        {"The attachment file is unavailable.", "Le fichier de la pièce jointe est indisponible."},
+        {"Preview is unavailable for this attachment.", "L’aperçu est indisponible pour cette pièce jointe."},
         {"Host tools are not connected for this transport.", "Les outils de l’hôte ne sont pas raccordés pour ce transport."},
     }); });
 }
 } // namespace
 struct View {
+    struct Player : cyui::MediaBackend {
+        std::shared_ptr<PreviewSession> session;
+        cyui::ImageData image;
+        cyui::MediaSnapshot snapshot() const override {
+            cyui::MediaSnapshot result; result.frame = image;
+            if (session) { auto s = session->snapshot(); result.position = s.position; result.duration = s.duration; result.volume = s.volume; result.playing = s.playing; result.muted = s.muted; result.seekable = s.duration > 0; result.ready = s.ready; result.error = s.error.empty() ? "" : preview_message(s.error); }
+            return result;
+        }
+        void play(bool value) override { if (session) session->play(value); }
+        void seek(double value) override { if (session) session->seek(value); }
+        void volume(float value) override { if (session) session->volume(value); }
+        void mute(bool value) override { if (session) session->mute(value); }
+    } player;
     struct Chat {
         Service& service;
+        View& owner_view;
         uint64_t id;
         std::string profile_id, provider_id, pending;
-        std::vector<std::filesystem::path> pending_files, staged;
+        std::vector<std::filesystem::path> pending_files, staged, local_previews;
         std::shared_ptr<Task> task;
         std::shared_ptr<TurnPolicy> policy;
         std::shared_ptr<ProviderRegistry> providers;
@@ -201,7 +250,7 @@ struct View {
         std::unique_ptr<ChatPanel> panel;
         bool opened = false;
         bool generating = false;
-        explicit Chat(View& view, uint64_t number, const std::string& profile) : service(view.service), id(number), profile_id(profile) {
+        explicit Chat(View& view, uint64_t number, const std::string& profile) : service(view.service), owner_view(view), id(number), profile_id(profile) {
             auto p = service.profile(profile_id); provider_id = p.at("provider");
             task = service.task("native-chat:" + random_token(16));
             policy = std::make_shared<TurnPolicy>(service, profile_id); policy->context = view.context;
@@ -211,7 +260,7 @@ struct View {
             providers->add(std::move(descriptor), [policy_copy, task_copy, provider_copy](const auto&) { return std::make_shared<HostProvider>(policy_copy, task_copy, provider_copy); });
             controller = std::make_unique<ChatController>(providers);
             ChatPanelOptions options;
-            options.pick_attachments = [] { return pick_files(); };
+            options.pick_attachments = [&view] { auto paths = pick_files(); if (!paths.empty()) view.show_path(paths.front()); return view.attachment_paths(paths); };
             options.open_link = [&view](const auto& link) { view.events.push_back({{"action", "openLink"}, {"url", link}}); };
             options.open_attachment = [&view](const auto& attachment, bool save) { if (save) save_attachment(attachment); else view.show_attachment(attachment); };
             panel = std::make_unique<ChatPanel>(*controller, std::move(options));
@@ -244,7 +293,7 @@ struct View {
                     controller->send(std::move(pending), std::move(pending_files)); pending.clear(); pending_files.clear(); panel->set_draft("");
                 } else { pending.clear(); pending_files.clear(); }
             }
-            if (generating && !controller->state().busy && controller->state().phase == "ready") {
+            if (generating && !controller->state().busy && controller->state().phase == "ready" && !(owner_view.preview_owner == id && owner_view.preview_work.valid())) {
                 for (const auto& path : staged) { std::error_code ignored; std::filesystem::remove(path, ignored); }
                 staged.clear();
                 generating = false;
@@ -268,6 +317,15 @@ struct View {
     cyui::ImageState preview_state;
     cyui::ImageData preview_image;
     std::future<PreviewImage> image_work;
+    std::future<PreviewSource> preview_work;
+    cyui::MediaPlayerState media_state;
+    cyui::ViewportState mesh_state;
+    int mesh_light = 0, rendered_width = 0, rendered_height = 0;
+    uint32_t rendered_background = 0;
+    uint64_t uploaded_preview = 0, preview_owner = 0;
+    bool preview_active = false, enlarged_preview = false, mesh_camera_dirty = true, dragging_mesh = false;
+    bool release_preview_texture = false;
+    std::string preview_error;
     bool open_preview = false;
     uint64_t preview_texture = uint64_t(1) << 40;
     std::vector<std::string> log;
@@ -291,6 +349,7 @@ struct View {
     }
     ~View() {
         lifetime.cancel();
+        close_preview();
         if (probe.valid()) { auto pending = std::make_shared<std::future<Json>>(std::move(probe)); service.cleanup.post([pending] { pending->wait(); }); }
         if (local_work.valid()) { auto pending = std::make_shared<std::future<Json>>(std::move(local_work)); service.cleanup.post([pending] { pending->wait(); }); }
         if (image_work.valid()) { auto pending = std::make_shared<std::future<PreviewImage>>(std::move(image_work)); service.cleanup.post([pending] { pending->wait(); }); }
@@ -344,9 +403,82 @@ struct View {
     }
     void field(const char* label, const char* key) { cyui::property(cyui::tr(label).c_str()); auto value = editing.value(key, std::string()); input_string((std::string("##") + key).c_str(), value); editing[key] = value; }
     void show_attachment(const ChatAttachment& attachment) {
-        preview = attachment; open_preview = true; preview_image = {}; preview_state = {};
-        if (image_work.valid()) { auto old = std::make_shared<std::future<PreviewImage>>(std::move(image_work)); service.cleanup.post([old] { old->wait(); }); }
-        if (attachment.mime_type.rfind("image/", 0) == 0) image_work = std::async(std::launch::async, [attachment] { return decode_image(attachment); });
+        close_preview(); preview = attachment; open_preview = preview_active = true; preview_owner = current().id; preview_error.clear(); preview_state = {};
+        if (is_mesh_preview(attachment.name) || is_media_preview(attachment.name, attachment.mime_type)) {
+            preview_work = std::async(std::launch::async, [attachment] { return PreviewSource{attachment.name, attachment.mime_type, std::make_shared<const std::vector<unsigned char>>(attachment_bytes(attachment))}; });
+        } else if (attachment.mime_type.rfind("image/", 0) == 0) image_work = std::async(std::launch::async, [attachment] { return decode_image(attachment); });
+    }
+    std::vector<std::filesystem::path> attachment_paths(const std::vector<std::filesystem::path>& paths) {
+        std::vector<std::filesystem::path> supported;
+        for (const auto& path : paths) {
+            if (sdk_file_attachment(path)) supported.push_back(path);
+            else {
+                auto& recent = current().local_previews;
+                if (std::find(recent.begin(), recent.end(), path) == recent.end()) { if (recent.size() == 16) recent.erase(recent.begin()); recent.push_back(path); }
+            }
+        }
+        return supported;
+    }
+    void show_path(const std::filesystem::path& path) {
+        close_preview(); preview = {}; preview.name = path_utf8(path.filename()); preview_active = open_preview = true; preview_owner = current().id; preview_error.clear();
+        preview_work = std::async(std::launch::async, [path] {
+            auto block = attachment_from_file(path, preview_mime(path_utf8(path.filename())));
+            const auto& payload = block.value("type", "") == "resource" ? block.at("resource") : block;
+            ChatAttachment attachment; attachment.name = path_utf8(path.filename()); attachment.mime_type = payload.value("mimeType", "application/octet-stream"); attachment.content = std::make_shared<const Json>(std::move(block));
+            // A portable immutable payload is retained so task cleanup cannot invalidate a viewer.
+            return PreviewSource{attachment.name, attachment.mime_type, std::make_shared<const std::vector<unsigned char>>(attachment_bytes(attachment)), attachment.content};
+        });
+    }
+    void close_preview() {
+        if (player.session) { player.session->close(); auto retired = std::move(player.session); service.cleanup.post([retired] {}); }
+        if (preview_work.valid()) { auto retired = std::make_shared<std::future<PreviewSource>>(std::move(preview_work)); service.cleanup.post([retired] { retired->wait(); }); }
+        if (image_work.valid()) { auto retired = std::make_shared<std::future<PreviewImage>>(std::move(image_work)); service.cleanup.post([retired] { retired->wait(); }); }
+        preview_active = false; preview_owner = 0; preview = {}; player.image = {}; preview_image = {}; uploaded_preview = 0; release_preview_texture = true; dragging_mesh = false;
+    }
+    void draw_preview() {
+        if (open_preview) { ImGui::OpenPopup("##attachment-preview"); open_preview = false; }
+        if (preview_active) {
+            const auto size = ImGui::GetIO().DisplaySize;
+            const auto state = player.session ? player.session->snapshot() : PreviewSnapshot{};
+            const float height = state.kind == "media" && state.ready && !state.frame ? 220.f : 500.f;
+            ImGui::SetNextWindowSize(enlarged_preview ? ImVec2(std::max(cyui::dp(200), size.x - cyui::dp(24)), std::max(cyui::dp(180), size.y - cyui::dp(48))) : ImVec2(std::min(cyui::dp(680), size.x - cyui::dp(24)), std::min(cyui::dp(height), size.y - cyui::dp(48))), ImGuiCond_Always);
+        }
+        const bool visible = ImGui::BeginPopup("##attachment-preview", ImGuiWindowFlags_NoSavedSettings);
+        if (visible) {
+            if (!preview_active) { ImGui::CloseCurrentPopup(); ImGui::EndPopup(); return; }
+            cyui::heading(preview.name.c_str(), 3);
+            if (cyui::button(cyui::trLabel(enlarged_preview ? "Restore preview" : "Enlarge preview").c_str())) enlarged_preview = !enlarged_preview;
+            ImGui::SameLine(); if (cyui::button(cyui::trLabel("Close preview").c_str())) { close_preview(); ImGui::CloseCurrentPopup(); }
+            if (!preview_error.empty()) cyui::callout(cyui::Tone::error, preview_message(preview_error).c_str());
+            if (preview_work.valid() || image_work.valid()) cyui::textDim("%s", cyui::tr("Loading preview...").c_str());
+            if (player.session) {
+                const auto state = player.session->snapshot();
+                if (!state.error.empty()) cyui::callout(cyui::Tone::error, preview_message(state.error).c_str());
+                if (state.loading) cyui::textDim("%s", cyui::tr("Loading preview...").c_str());
+                if (state.kind == "mesh") {
+                    const char* lights[]{"Studio lights", "Sunlight", "Neutral"};
+                    if (ImGui::BeginCombo("##lights", cyui::tr(lights[mesh_light]).c_str())) { for (int n = 0; n < 3; ++n) if (ImGui::Selectable(cyui::trLabel(lights[n]).c_str(), n == mesh_light)) { mesh_light = n; mesh_camera_dirty = true; } ImGui::EndCombo(); }
+                    ImGui::SameLine(); if (cyui::button(cyui::trLabel("Frame model").c_str())) { mesh_state = {}; mesh_state.camera.distance = 3; mesh_state.camera.yaw = .7; mesh_camera_dirty = true; }
+                    cyui::textFaint("%s · %llu %s", cyui::tr("Drag to orbit; middle drag to pan; wheel to zoom").c_str(), static_cast<unsigned long long>(state.triangles), cyui::tr("triangles").c_str());
+                    const auto room = ImGui::GetContentRegionAvail(); const ImVec2 bounds{std::max(cyui::dp(64), room.x), std::max(cyui::dp(64), room.y - cyui::dp(28))};
+                    const auto result = cyui::viewport("##model", mesh_state, player.image, bounds);
+                    const auto& io = ImGui::GetIO();
+                    if (result.uv.x >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt) dragging_mesh = true;
+                    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) dragging_mesh = false;
+                    if (dragging_mesh && !io.KeyAlt && (io.MouseDelta.x || io.MouseDelta.y)) { mesh_state.camera.yaw -= io.MouseDelta.x * .007; mesh_state.camera.pitch = std::clamp(mesh_state.camera.pitch + io.MouseDelta.y * .007, -1.56, 1.56); mesh_camera_dirty = true; }
+                    const int w = std::clamp(int(bounds.x), 64, 1280), h = std::clamp(int(bounds.y), 64, 1024); const auto background = cyui::palette().bg0;
+                    if (result.cameraChanged || mesh_camera_dirty || w != rendered_width || h != rendered_height || background != rendered_background) {
+                        player.session->camera({mesh_state.camera, mesh_light, w, h, background}); rendered_width = w; rendered_height = h; rendered_background = background; mesh_camera_dirty = false;
+                    }
+                } else cyui::mediaPlayer("##media", media_state, player, {0, std::max(cyui::dp(120), ImGui::GetContentRegionAvail().y - cyui::dp(32))});
+            } else if (preview_image.texture) cyui::imageViewport("##preview", preview_state, preview_image, {0, std::max(cyui::dp(100), ImGui::GetContentRegionAvail().y - cyui::dp(32))});
+            else if (preview.content && preview.content->value("type", "") == "resource" && preview.content->at("resource").contains("text")) {
+                auto text = preview.content->at("resource").at("text").get<std::string>(); ImGui::InputTextMultiline("##text-preview", text.data(), text.size() + 1, {0, std::max(cyui::dp(100), ImGui::GetContentRegionAvail().y - cyui::dp(32))}, ImGuiInputTextFlags_ReadOnly);
+            }
+            else if (preview.content && preview_error.empty()) cyui::textDim("%s", cyui::tr("Preview is unavailable for this attachment.").c_str());
+            if (preview.content && cyui::button(cyui::trLabel("Save attachment").c_str())) { try { save_attachment(preview); } catch (const Error& e) { preview_error = e.code; } }
+            ImGui::EndPopup();
+        } else if (preview_active && !open_preview) close_preview();
     }
     void setting_field(const char* label, const char* key) { cyui::property(cyui::tr(label).c_str()); if (!editing.contains("settings")) editing["settings"] = Json::object(); auto value = editing["settings"].value(key, std::string()); input_string((std::string("##") + key).c_str(), value); editing["settings"][key] = value; }
     void draw_settings() {
@@ -455,7 +587,7 @@ struct View {
                 ImGui::EndTabBar();
                 requested_selection = 0;
             }
-            if (close) { std::erase_if(chats, [close](const auto& c) { return c->id == close; }); if (chats.empty()) add_chat(selected_profile); else if (selected == close) selected = chats.front()->id; }
+            if (close) { if (close == preview_owner) close_preview(); std::erase_if(chats, [close](const auto& c) { return c->id == close; }); if (chats.empty()) add_chat(selected_profile); else if (selected == close) selected = chats.front()->id; }
         } else cyui::textDim("%s", cyui::tr("Settings").c_str());
         ImGui::EndChild(); ImGui::SameLine();
         if (cyui::iconButton(settings ? cyui::icon::chevronLeft : cyui::icon::settings, cyui::tr(settings ? "Back to conversation" : "Settings").c_str(), settings)) settings = !settings;
@@ -469,6 +601,7 @@ struct View {
             { cyui::ScopedDisabled disabled(chat.opened); if (ImGui::BeginCombo("##profile", p.at("name").get_ref<const std::string&>().c_str())) {
                 for (const auto& item : profiles) if (ImGui::Selectable(item.at("name").get_ref<const std::string&>().c_str())) {
                     selected_profile = item.at("id"); const auto id = chat.id;
+                    if (id == preview_owner) close_preview();
                     auto replacement = std::make_unique<Chat>(*this, id, selected_profile);
                     for (auto& c : chats) if (c->id == id) { c = std::move(replacement); break; }
                     break;
@@ -476,12 +609,17 @@ struct View {
             } }
             auto& active = current();
             ImGui::SameLine(); if (cyui::iconButton(cyui::icon::photo, cyui::tr("Attach viewport screenshot").c_str())) events.push_back({{"action", "captureViewport"}});
+            ImGui::SameLine(); if (cyui::button(cyui::trLabel("Preview file").c_str())) { const auto paths = pick_files(); if (!paths.empty()) { attachment_paths(paths); show_path(paths.front()); } }
             auto model = active.controller->state().model; if (model.empty()) model = p.value("model", "");
             std::string transport;
             for (const auto& d : service.providers->describe()) if (d.at("id") == active.provider_id) transport = d.at("transport");
             std::string effective; { std::lock_guard lock(active.policy->effective->mutex); effective = active.policy->effective->access; }
             cyui::textDim("%s · %s · %s", transport.c_str(), model.empty() ? cyui::tr("Provider default").c_str() : model.c_str(), cyui::tr(active.provider_id == "antigravity" ? "Plan mode" : effective == "workspace-write" ? "Project editing" : "Read-only").c_str());
             if (!context.value("label", "").empty()) cyui::textFaint("%s", context.value("label", "").c_str());
+            if (!active.local_previews.empty()) {
+                cyui::textFaint("%s", cyui::tr("Local previews (not sent to the model)").c_str());
+                if (ImGui::BeginCombo("##local-previews", path_utf8(active.local_previews.back().filename()).c_str())) { for (const auto& path : active.local_previews) if (ImGui::Selectable(path_utf8(path.filename()).c_str())) show_path(path); ImGui::EndCombo(); }
+            }
             { std::lock_guard lock(active.policy->context_mutex);
               for (std::size_t n = 0; n < active.policy->references.size();) {
                 auto& reference = active.policy->references[n];
@@ -493,23 +631,14 @@ struct View {
               if (!active.policy->references.empty()) ImGui::NewLine(); }
             // Warm up on the first draft without generation. An explicit Enter while connecting
             // queues only that submitted draft; a connection failure never resends it.
-            const bool submit = ImGui::IsKeyPressed(ImGuiKey_Enter) && !ImGui::GetIO().KeyShift;
+            const bool submit = !preview_active && ImGui::IsKeyPressed(ImGuiKey_Enter) && !ImGui::GetIO().KeyShift;
             if (!active.controller->state().connected && submit && !active.panel->draft().empty()) active.pending = active.panel->draft();
             if (!active.opened && !active.panel->draft().empty()) active.open();
             if (!active.opened && cyui::button(cyui::trLabel("Connect").c_str())) active.open();
             active.panel->draw("##chat");
         }
         ImGui::EndChild();
-        if (open_preview) { ImGui::OpenPopup("##attachment-preview"); open_preview = false; }
-        if (ImGui::BeginPopup("##attachment-preview")) {
-            cyui::heading(preview.name.c_str(), 3);
-            if (preview_image.texture) cyui::imageViewport("##preview", preview_state, preview_image, cyui::dp(620, 380));
-            else if (preview.content && preview.content->value("type", "") == "resource" && preview.content->at("resource").contains("text")) {
-                auto text = preview.content->at("resource").at("text").get<std::string>(); ImGui::InputTextMultiline("##text-preview", text.data(), text.size() + 1, cyui::dp(620, 300), ImGuiInputTextFlags_ReadOnly);
-            } else cyui::textDim("%s · %llu bytes", preview.mime_type.c_str(), static_cast<unsigned long long>(preview.bytes));
-            if (cyui::button(cyui::trLabel("Save attachment").c_str())) { try { save_attachment(preview); } catch (const Error& e) { notice = e.code; } }
-            ImGui::EndPopup();
-        }
+        draw_preview();
         cyui::textFaint("Assistant %s · CyMCPSDK %s", service.version.c_str(), cymcp::version);
         ImGui::End(); cyui::renderNotifications();
     }
@@ -518,15 +647,29 @@ struct View {
         if (action == "context") { context = j.at("context"); for (auto& c : chats) { std::lock_guard lock(c->policy->context_mutex); c->policy->context = context; } }
         else if (action == "new_chat") add_chat(j.value("profile", selected_profile));
         else if (action == "select_chat") { auto id = j.at("id").get<uint64_t>(); if (std::none_of(chats.begin(), chats.end(), [id](const auto& c) { return c->id == id; })) throw Error("ConversationInvalid", "Unknown chat"); selected = id; requested_selection = id; }
-        else if (action == "close_chat") { auto id = j.at("id").get<uint64_t>(); std::erase_if(chats, [id](const auto& c) { return c->id == id; }); if (chats.empty()) add_chat(selected_profile); else selected = chats.front()->id; }
+        else if (action == "close_chat") { auto id = j.at("id").get<uint64_t>(); if (id == preview_owner) close_preview(); std::erase_if(chats, [id](const auto& c) { return c->id == id; }); if (chats.empty()) add_chat(selected_profile); else selected = chats.front()->id; }
         else if (action == "events") { auto result = events; events = Json::array(); return {{"events", result}}; }
         else if (action == "send") { auto& c = current(); c.pending = j.value("text", ""); if (j.contains("files")) for (const auto& p : j.at("files")) c.pending_files.push_back(std::filesystem::u8path(p.get<std::string>())); c.poll(); }
         else if (action == "cancel") current().controller->cancel();
         else if (action == "attach") {
             std::vector<std::filesystem::path> files; for (const auto& p : j.at("files")) files.push_back(std::filesystem::u8path(p.get<std::string>()));
-            current().panel->add_attachments(files); if (j.value("temporary", false)) for (const auto& p : files) current().staged.push_back(p);
+            current().panel->add_attachments(attachment_paths(files)); if (j.value("temporary", false)) for (const auto& p : files) current().staged.push_back(p);
+            if (!files.empty()) show_path(files.front());
         }
         else if (action == "asset") { std::lock_guard lock(current().policy->context_mutex); current().policy->references.push_back(j.at("reference")); }
+        else if (action == "preview_file") show_path(std::filesystem::u8path(j.at("path").get<std::string>()));
+        else if (action == "preview_close") close_preview();
+        else if (action == "preview_control") {
+            if (player.session) {
+                if (j.contains("play")) player.play(j.at("play")); if (j.contains("seek")) player.seek(j.at("seek")); if (j.contains("volume")) player.volume(j.at("volume")); if (j.contains("mute")) player.mute(j.at("mute"));
+                if (j.contains("yaw")) mesh_state.camera.yaw = j.at("yaw"); if (j.contains("distance")) mesh_state.camera.distance = j.at("distance"); if (j.contains("light")) mesh_light = std::clamp(j.at("light").get<int>(), 0, 2); mesh_camera_dirty = true;
+            }
+        }
+        else if (action == "preview_state") {
+            auto state = player.session ? player.session->snapshot() : PreviewSnapshot{};
+            if (!player.session) { state.kind = preview_image.texture ? "image" : "attachment"; state.loading = preview_active && (preview_work.valid() || image_work.valid()); state.ready = preview_active && !state.loading && preview_error.empty() && preview.content != nullptr; }
+            return {{"active", preview_active}, {"kind", state.kind}, {"loading", preview_work.valid() || state.loading}, {"ready", state.ready}, {"error", preview_error.empty() ? state.error : preview_error}, {"playing", state.playing}, {"muted", state.muted}, {"volume", state.volume}, {"position", state.position}, {"duration", state.duration}, {"triangles", state.triangles}, {"frame", preview_image.texture ? uint64_t(1) : uploaded_preview}, {"width", preview_image.texture ? preview_image.width : player.image.width}, {"height", preview_image.texture ? preview_image.height : player.image.height}};
+        }
         else if (action == "capture_directory") { auto path = current().task->workspace / "captures"; private_directory(path); return {{"path", path_utf8(path)}}; }
         else if (action == "draft") current().panel->set_draft(j.at("text"));
         else if (action == "settings") settings = j.value("open", true);
@@ -550,9 +693,22 @@ struct View {
         }
     }
     void frame(float w, float h, float dt, CyNativeTexture texture, CyNativeDrawSink sink, void* user) {
+        if (release_preview_texture) { texture(user, preview_texture, 0, 0, nullptr); ++preview_texture; release_preview_texture = false; }
+        if (preview_work.valid() && preview_work.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+            try {
+                auto source = preview_work.get();
+                if (source.content) { preview.content = source.content; preview.mime_type = source.mime; preview.bytes = source.bytes->size(); }
+                if (is_mesh_preview(source.name) || is_media_preview(source.name, source.mime)) {
+                    player.session = std::make_shared<PreviewSession>(std::move(source)); player.image = {}; media_state = {}; mesh_state = {}; mesh_state.camera.distance = 3; mesh_state.camera.yaw = .7; mesh_camera_dirty = true; rendered_width = rendered_height = 0; mesh_light = 0; uploaded_preview = 0;
+                } else if (preview.mime_type.rfind("image/", 0) == 0) { auto attachment = preview; image_work = std::async(std::launch::async, [attachment] { return decode_image(attachment); }); }
+            } catch (const Error& e) { preview_error = e.code; }
+              catch (...) { preview_error = "FileError"; }
+        }
+        if (player.session) { auto state = player.session->snapshot(); if (state.frame && state.frame->revision != uploaded_preview) { const auto& image = *state.frame; texture(user, preview_texture, image.width, image.height, image.rgba.data()); player.image = {preview_texture, image.width, image.height}; uploaded_preview = image.revision; } }
         if (image_work.valid() && image_work.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
-            try { auto image = image_work.get(); texture(user, preview_texture, 0, 0, nullptr); ++preview_texture; texture(user, preview_texture, image.width, image.height, image.rgba.data()); preview_image = {preview_texture, image.width, image.height}; }
-            catch (const Error& e) { notice = e.code; }
+            try { auto image = image_work.get(); texture(user, preview_texture, image.width, image.height, image.rgba.data()); preview_image = {preview_texture, image.width, image.height}; }
+            catch (const Error& e) { preview_error = e.code; }
+            catch (...) { preview_error = "PreviewFailed"; }
         }
         auto& io = ImGui::GetIO(); io.DisplaySize = {std::max(1.f, w), std::max(1.f, h)}; io.DeltaTime = std::clamp(dt, 0.001f, .1f);
         ImGui::NewFrame(); draw(); ImGui::Render(); auto* data = ImGui::GetDrawData();

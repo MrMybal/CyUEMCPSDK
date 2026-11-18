@@ -1,5 +1,9 @@
 # Compatibility and release packages
 
+**CPPMCP / 0.2.1:** use the [native build and distribution guide](CPPMCPMigration.md) and
+[current validation record](CPPMCPValidation.md). Audio/video/3D previews use native CyUI;
+the Python/CEF installation and packaging instructions below describe the historical 0.1.9 release.
+
 CyUEMCPSDK 0.1.9 targets **Unreal Engine 4.27** and **5.0 through 5.8** on Windows x64 Editor.
 Each compiled Unreal version has its own download; versions are never grouped in one ZIP.
 A DLL is never reused between different engine versions.
