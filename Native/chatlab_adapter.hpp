@@ -104,7 +104,15 @@ class UnrealCommands {
 public:
     void allow_changes(bool value) { host_->service.writes = value; }
     bool changes_allowed() const { return host_->service.writes; }
-    std::shared_ptr<const cymcp::Registry> registry() const { return host_->service.registry(); }
+    std::shared_ptr<const cymcp::Registry> ai_registry() const { return host_->service.operations; }
+    // Unreal uses the provider's discovery setting and owns the MCP service.
+    void deferred_tools(bool) {}
+    void configure_services(cymcp::ResourceOptions, bool, std::shared_ptr<cymcp::PerformanceMonitor>) {
+        throw cymcp::Error("InvalidOptions", "Standalone Chat Lab services are configured by the Unreal integration");
+    }
+    void configure_workspace(const std::filesystem::path&, const std::filesystem::path&) {
+        throw cymcp::Error("InvalidOptions", "Standalone workspace search is unavailable in the Unreal integration");
+    }
     cymcp::Json snapshot() const { std::lock_guard lock(host_->service.mutex); return {{"value", static_cast<int>(host_->service.descriptors.size())}}; }
     void start() { show_connection_ = true; }
     void stop() { show_connection_ = false; }

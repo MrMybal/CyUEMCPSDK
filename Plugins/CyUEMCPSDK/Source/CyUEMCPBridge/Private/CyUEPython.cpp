@@ -1,4 +1,5 @@
 #include "CyUEPython.h"
+#include "CyUEEditorSupports.h"
 #include "CyUEBridge.h"
 #include "CyUEEditorTools.h"
 #include "HAL/FileManager.h"
@@ -32,7 +33,7 @@ TSharedRef<FJsonObject> Status() {
 #if CYUE_WITH_ENGINE_PYTHON
     auto* Python = IPythonScriptPlugin::Get();
     Value->SetBoolField(TEXT("moduleLoaded"), Python != nullptr);
-    Value->SetBoolField(TEXT("available"), Python && Python->IsPythonAvailable());
+    Value->SetBoolField(TEXT("engineAvailable"), Python && Python->IsPythonAvailable()); Value->SetBoolField(TEXT("available"), Python && Python->IsPythonAvailable() && CyUEEditorSupports::IsAvailable(TEXT("python")));
 #if ENGINE_MAJOR_VERSION >= 5
     if (Python && Python->IsPythonAvailable()) Value->SetStringField(TEXT("interpreter"), Python->GetInterpreterExecutablePath());
 #endif

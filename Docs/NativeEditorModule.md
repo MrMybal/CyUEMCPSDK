@@ -62,7 +62,17 @@ native binaries and Unreal, not the developer SDK checkout.
 A reproducible fixture builds two owning plugins with single Editor modules AlphaAIEditor/BetaAIEditor:
 
 ~~~powershell
-./Scripts/BuildEmbeddedDemo.ps1 -EngineRoot G:/UnrealEngine -Version 5.3 -BuildRoot ./Builds/EmbeddedDemoFresh
+./Scripts/BuildEmbeddedDemo.ps1 -EngineRoot G:/UnrealEngine -Version 5.3
 ~~~
 
 Validation and limits: [PythonEmbeddingValidation.md](PythonEmbeddingValidation.md).
+
+The generated module also includes the native asset inspection and K2 Blueprint graph tools.
+They register in the generated copy's own registry and are callable through its prefixed EditorTools
+class. See [BlueprintTools.md](BlueprintTools.md) and [BlueprintToolsValidation.md](BlueprintToolsValidation.md).
+
+[World/actor and Niagara tools](WorldNiagaraTools.md) use this same module and reflected helper.
+Niagara is an optional engine dependency, guarded at build/runtime; it adds no separate SDK plugin.
+
+[EditorSupports.md](EditorSupports.md) describes per-integration activation, version/plugin detection
+and the single reused validation project. Build scripts clean compilation intermediates by default.

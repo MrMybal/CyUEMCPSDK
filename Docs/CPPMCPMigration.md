@@ -1,8 +1,8 @@
 # CPPMCP — native SDK and CyUI migration
 
 Branch `CPPMCP`, 2026-11-18. Backup commit: `8d10f1a` (base `1532c9d`).
-**Current 0.2.2 UI:** [SDKWorkspace.md](SDKWorkspace.md) supersedes the earlier custom ChatPanel,
-provider/settings and media UI details below. The full upstream Chat Lab App is now compiled directly.
+The full upstream Chat Lab App is compiled directly as described in [SDKWorkspace.md](SDKWorkspace.md).
+[SDK070.md](SDK070.md) documents the current SDK pin, CLI and MCP compatibility.
 The remaining business registry, C ABI and task ownership architecture below still applies.
 The user explicitly requested replacing the previous SDK/runtime and interface with the official
 CyMCPSDK C++ implementation and its existing native CyUI chat interface. This supersedes the
@@ -18,12 +18,17 @@ Use Visual Studio 2022 C++ tools, Windows SDK and CMake 3.24+:
 ./Scripts/Install.ps1 -Project D:/MyProject/MyProject.uproject -Version 5.3
 ```
 
-The native build consumes the real upstream `CyMCP::Core`, `MCP`, `AI`, `Local` and `ChatUI`
-targets and `CyUI::DocumentViews`, `Media` and `Viewport`. It does not copy/fork their implementations or modify either checkout.
-The preview adapter links the official, hash-pinned Assimp 6.0.2 release statically; the first native
-build downloads it through CMake. Decoding and rendering use installed Windows components.
+The default validation workspace is now the single reused Builds/UE5.3 project. Builds clean their
+compilation intermediates by default; native builds and packaging also clean temporary stages.
+Build/package each engine deliberately before reusing this project for another engine, and leave
+UE 5.3 last for the normal demo. See [EditorSupports.md](EditorSupports.md).
+
+The native build consumes the upstream `CyMCP::Core`, `MCP`, `AI`, `Local` and `ChatUI`
+targets and `CyUI::DocumentViews` and `DocumentIO` from their local checkouts. Chat Lab supplies
+the attachment interface, and Unreal supplies the active editor capture.
 The end-user plugin carries `Resources/Native/Win64/CyUEModel.dll` and `CyUEMCPRelay.exe`.
-No Python, venv, companion process, browser, Node, runtime ZIP installation or developer checkout is required.
+The bundled native runtime runs independently of a developer checkout. Optional Python editor tools use
+the engine's embedded Python when enabled.
 The native ABI version is checked before loading. Native source targets remain Windows x64 Editor,
 UE 4.27 and 5.0–5.8; old release binaries do not validate the new integration.
 
@@ -36,7 +41,7 @@ The Unreal Runtime module stays free of Editor/UI code. The Editor bridge dispat
 business handlers to the game thread, preserving transactions, undo and explicit save behavior.
 Queued calls cancel before execution; an executing synchronous transaction is not interrupted or retried.
 
-One service exists per editor. Every chat owns its own official `ChatController`, provider/native session,
+Each Editor integration owns one isolated service in the editor process. Every chat owns its own official `ChatController`, provider/native session,
 task, transcript and draft. Every host view owns an ImGui context. `ChatPanel` produces native CyUI
 draw data, which the Slate adapter clips and renders through custom vertices and transient textures.
 Provider/file I/O runs on workers. Closing a conversation cancels and retires its worker before cleanup.
@@ -70,8 +75,7 @@ The native composer/transcript provides Markdown, code, tables, selection, copy/
 Files can be picked/dropped; assets are object references, not copied `.uasset` packages. The camera
 stages a viewport PNG for explicit sending. Context and references are labeled metadata, not system
 instructions or permission grants. Provider capability validation determines accepted input.
-Audio/video playback and self-contained GLB/OBJ/STL viewing are implemented in the native adapter;
-see [NativePreviews.md](NativePreviews.md). Previewing a file does not send it to a model.
+The attachment formats and previews follow the compiled SDK workspace. See [SDKWorkspace.md](SDKWorkspace.md).
 Do not infer model perception or tool access from an attachment card or catalogue entry.
 
 ## External clients and task ownership
@@ -101,7 +105,7 @@ inputs, existing model weights and exported results are never deleted by task cl
 
 Distribute root `LICENCES` with complete SDK, CyMCPSDK, CyUI and applicable third-party texts.
 `BuildNative.ps1` copies the actual upstream notices for Dear ImGui, MD4C, JSON, cpp-httplib, PicoSHA2,
-Lexilla/Scintilla/SciTE, JetBrains Mono and Assimp with its applicable bundled dependencies.
+Lexilla/Scintilla/SciTE, Miniz and JetBrains Mono.
 Preserve the target plugin's own license. No Cy3DView application code is used.
 Upstreams: https://github.com/MrMybal/CyMCPSDK and https://github.com/MrMybal/CyUI.
 The SDK remains MIT, Copyright (c) 2026 Cyberalien.

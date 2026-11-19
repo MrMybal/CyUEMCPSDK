@@ -106,6 +106,10 @@ public:
 IMPLEMENT_MODULE(F$($ModuleName)Module, $ModuleName)
 "@
 [IO.File]::WriteAllText("$Stage/Module/Private/$($Prefix)Module.cpp",$Facade,[Text.UTF8Encoding]::new($false))
+$ReferenceRules=Get-Content -LiteralPath "$Reference/Source/CyUEMCPBridge/CyUEMCPBridge.Build.cs" -Raw
+$SpecializedMatch=[regex]::Match($ReferenceRules,'(?s)// BEGIN SPECIALIZED EDITOR BUILD RULES\r?\n(.*?) *// END SPECIALIZED EDITOR BUILD RULES')
+if(!$SpecializedMatch.Success){throw 'Missing reference specialized editor build rules.'}
+$SpecializedRules=Convert-Names $SpecializedMatch.Groups[1].Value
 $BuildRules=@"
 using UnrealBuildTool;
 using System.IO;
@@ -113,16 +117,25 @@ public class $ModuleName : ModuleRules {
  public $ModuleName(ReadOnlyTargetRules Target) : base(Target) {
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity=false;
   PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine","Json"});
-  PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","MainFrame","LevelEditor"});
+  PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","KismetCompiler","BlueprintGraph","MainFrame","LevelEditor"});
+  ConfigureSpecializedTools(Target);
   if(Target.Version.MajorVersion==4) PrivateDependencyModuleNames.Add("EditorStyle");
+  bool HasMaterialEditor=File.Exists(Path.Combine(EngineDirectory,"Source/Editor/MaterialEditor/Public/MaterialEditingLibrary.h"));
+  PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_MATERIAL_EDITOR="+(HasMaterialEditor?"1":"0"));
+  if(HasMaterialEditor) PrivateDependencyModuleNames.Add("MaterialEditor");
   bool HasPython=File.Exists(Path.Combine(EngineDirectory,"Plugins/Experimental/PythonScriptPlugin/Source/PythonScriptPlugin/Public/IPythonScriptPlugin.h"));
   PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_ENGINE_PYTHON="+(HasPython?"1":"0"));
   if(HasPython) {PrivateIncludePathModuleNames.Add("PythonScriptPlugin"); DynamicallyLoadedModuleNames.Add("PythonScriptPlugin");}
+  bool HasNiagara=File.Exists(Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && !System.Linq.Enumerable.Contains(Target.DisablePlugins,"Niagara");
+  if(Target.ProjectFile!=null && File.Exists(Target.ProjectFile.FullName)) HasNiagara &= !System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(Target.ProjectFile.FullName),@"\{(?=[^{}]*""Name""\s*:\s*""Niagara"")(?=[^{}]*""Enabled""\s*:\s*false)[^{}]*\}");
+  PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_NIAGARA="+(HasNiagara?"1":"0"));
+  if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene"});
   string Resources=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../Resources/$($Prefix)SDK"));
   if(Directory.Exists(Resources)) foreach(string FilePath in Directory.GetFiles(Resources,"*",SearchOption.AllDirectories)) RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);
   string Notices=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../LICENCES"));
   if(Directory.Exists(Notices)) foreach(string FilePath in Directory.GetFiles(Notices,"*",SearchOption.AllDirectories)) RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);
  }
+$SpecializedRules
 }
 "@
 [IO.File]::WriteAllText("$Stage/Module/$ModuleName.Build.cs",$BuildRules,[Text.UTF8Encoding]::new($false))
@@ -149,6 +162,10 @@ foreach($File in Get-ChildItem -LiteralPath "$Stage/Module" -File -Recurse){$Has
 $Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit'}
 if(!$Descriptor.PSObject.Properties['Plugins']){$Descriptor | Add-Member Plugins @()}
 if(!@($Descriptor.Plugins | Where-Object Name -eq 'PythonScriptPlugin').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='PythonScriptPlugin';Enabled=$true;Optional=$true}}
+if(!@($Descriptor.Plugins | Where-Object Name -eq 'Niagara').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='Niagara';Enabled=$true;Optional=$true}}
+foreach($FeaturePlugin in @('PCG','Metasound','ControlRig','Cascade','Avalanche','MotionDesign')){
+ if(!@($Descriptor.Plugins | Where-Object Name -eq $FeaturePlugin).Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=$false;Optional=$true}}
+}
 Copy-Item -LiteralPath $Descriptors[0].FullName -Destination "$Stage/original.uplugin"
 New-Item -ItemType Directory -Path "$PluginPath/Source","$PluginPath/Resources","$PluginPath/LICENCES" -Force | Out-Null
 # Both absolute directory destinations were checked against PluginBoundary above.

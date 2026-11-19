@@ -4,11 +4,20 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Editor.h"
 #include "Engine/Selection.h"
 #include "GameFramework/Actor.h"
+#include "Engine/Blueprint.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Kismet2/KismetEditorUtilities.h"
+#if CYUE_WITH_NIAGARA
+#include "NiagaraSystem.h"
+#include "NiagaraEmitter.h"
+#include "CyUEWorldFixturesTests.inl"
+#endif
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyPythonBridge, "CyUEMCP.Python.Bridge", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FCyPythonBridge::RunTest(const FString&) {
@@ -37,7 +46,7 @@ bool FCyPythonBridge::RunTest(const FString&) {
     Runtime->Call(TEXT("{\"action\":\"writes\",\"enabled\":true}"));
     if (FParse::Param(FCommandLine::Get(), TEXT("DisablePython"))) {
         TestFalse(TEXT("Disabled Python reported honestly"), Status.Value->GetBoolField(TEXT("available")));
-        TestEqual(TEXT("Optional Python absence does not call an unavailable interpreter"), Run(TEXT("result = 1")).Code, FString(TEXT("PythonUnavailable")));
+        TestEqual(TEXT("Optional Python absence does not call an unavailable interpreter"), Run(TEXT("result = 1")).Code, FString(TEXT("SupportUnavailable")));
         TestTrue(TEXT("Native editor extension still works without Python"), CyUEJson::Parse(UCyUEEditorTools::ListTools())->HasField(TEXT("tools")));
         return true;
     }
@@ -84,9 +93,12 @@ class FCyPythonMcpWait : public IAutomationLatentCommand {
     FAutomationTestBase* Test; FProcHandle Process;
     TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> Runtime;
     FString Report; bool Writes; double Started = FPlatformTime::Seconds();
+    UBlueprint* Fixture;
+    UObject* NiagaraFixture;
 public:
-    FCyPythonMcpWait(FAutomationTestBase* T, FProcHandle P, TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> R, FString Path, bool Before)
-        : Test(T), Process(P), Runtime(R), Report(MoveTemp(Path)), Writes(Before) {}
+    FCyPythonMcpWait(FAutomationTestBase* T, FProcHandle P, TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> R, FString Path, bool Before, UBlueprint* BP, UObject* Niagara)
+        : Test(T), Process(P), Runtime(R), Report(MoveTemp(Path)), Writes(Before), Fixture(BP), NiagaraFixture(Niagara) {}
+    ~FCyPythonMcpWait() { Fixture->RemoveFromRoot(); Fixture->GetOutermost()->SetDirtyFlag(false); if (NiagaraFixture) { NiagaraFixture->RemoveFromRoot(); NiagaraFixture->GetOutermost()->SetDirtyFlag(false); } }
     bool Update() override {
         if (FPlatformProcess::IsProcRunning(Process) && FPlatformTime::Seconds() - Started < 40) return false;
         if (FPlatformProcess::IsProcRunning(Process)) { FPlatformProcess::TerminateProc(Process); Test->AddError(TEXT("MCP Python runner timed out")); }
@@ -96,6 +108,10 @@ public:
         FString Text;
         auto Result = FFileHelper::LoadFileToString(Text, *Report) ? CyUEJson::Parse(Text) : TSharedPtr<FJsonObject>();
         Test->TestTrue(TEXT("Actual embedded Python round trip over MCP"), Result && Result->GetBoolField(TEXT("embeddedPythonOverMcp")));
+        Test->TestTrue(TEXT("Actual asset inspection over MCP"), Result && Result->GetBoolField(TEXT("assetInspectionOverMcp")));
+        Test->TestTrue(TEXT("Actual Blueprint editing/compile over MCP"), Result && Result->GetBoolField(TEXT("blueprintEditingOverMcp")) && Result->GetBoolField(TEXT("blueprintSurvivesTaskCleanup")));
+        Test->TestTrue(TEXT("Actual editor actor editing over MCP"), Result && Result->GetBoolField(TEXT("worldActorEditingOverMcp")));
+        if (NiagaraFixture) Test->TestTrue(TEXT("Actual Niagara stack editing over MCP"), Result && Result->GetBoolField(TEXT("niagaraStackEditingOverMcp")));
         return true;
     }
 };
@@ -110,9 +126,25 @@ bool FCyPythonMcp::RunTest(const FString&) {
     Runtime->Call(TEXT("{\"action\":\"writes\",\"enabled\":true}"));
     const FString Report = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyPythonMCP.json"));
     const FString Relay = FPaths::GetPath(Program) / TEXT("CyUEMCPRelay.exe");
-    const FString Arguments = FString::Printf(TEXT("\"%s\" \"%s\" \"%s\" --python"), *Bridge.GetConnectionFile(), *Report, *Relay);
+    UPackage* Package = CreatePackage(*(TEXT("/Temp/CyMCPGraph_") + FGuid::NewGuid().ToString(EGuidFormats::Digits))); Package->SetFlags(RF_Transient);
+    UBlueprint* Fixture = FKismetEditorUtilities::CreateBlueprint(AActor::StaticClass(), Package, TEXT("MCPFixture"), BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
+    if (!Fixture) { Runtime->Call(Before->GetBoolField(TEXT("writes")) ? TEXT("{\"action\":\"writes\",\"enabled\":true}") : TEXT("{\"action\":\"writes\",\"enabled\":false}")); AddError(TEXT("Cannot create transient MCP graph fixture")); return false; }
+    Fixture->SetFlags(RF_Transient); Fixture->AddToRoot();
+    UObject* NiagaraFixture = nullptr; FString NiagaraArgument;
+#if CYUE_WITH_NIAGARA
+    if (auto* Template = LoadObject<UNiagaraEmitter>(nullptr, TEXT("/Niagara/DefaultAssets/Templates/Emitters/Fountain.Fountain"))) {
+        auto* System = CyUEWorldFixtures::CreateSystem(Package, TEXT("NiagaraMCPFixture")); if (!System) { AddError(TEXT("Niagara fixture factory unavailable")); Fixture->RemoveFromRoot(); return false; } System->AddToRoot(); NiagaraFixture = System;
+#if ENGINE_MAJOR_VERSION >= 5
+        FNiagaraEditorUtilities::AddEmitterToSystem(*System, *Template, Template->GetExposedVersion().VersionGuid);
+#else
+        FNiagaraEditorUtilities::AddEmitterToSystem(*System, *Template);
+#endif
+        NiagaraArgument = TEXT(" \"--niagara=") + System->GetPathName() + TEXT("\"");
+    }
+#endif
+    const FString Arguments = FString::Printf(TEXT("\"%s\" \"%s\" \"%s\" --python \"--blueprint=%s\""), *Bridge.GetConnectionFile(), *Report, *Relay, *Fixture->GetPathName()) + NiagaraArgument;
     auto Process = FPlatformProcess::CreateProc(*Program, *Arguments, false, true, true, nullptr, 0, nullptr, nullptr);
-    if (!Process.IsValid()) { Runtime->Call(Before->GetBoolField(TEXT("writes")) ? TEXT("{\"action\":\"writes\",\"enabled\":true}") : TEXT("{\"action\":\"writes\",\"enabled\":false}")); AddError(TEXT("Cannot start native MCP runner")); return false; }
-    AddCommand(new FCyPythonMcpWait(this, Process, Runtime, Report, Before->GetBoolField(TEXT("writes")))); return true;
+    if (!Process.IsValid()) { Fixture->RemoveFromRoot(); Fixture->GetOutermost()->SetDirtyFlag(false); if (NiagaraFixture) NiagaraFixture->RemoveFromRoot(); Runtime->Call(Before->GetBoolField(TEXT("writes")) ? TEXT("{\"action\":\"writes\",\"enabled\":true}") : TEXT("{\"action\":\"writes\",\"enabled\":false}")); AddError(TEXT("Cannot start native MCP runner")); return false; }
+    AddCommand(new FCyPythonMcpWait(this, Process, Runtime, Report, Before->GetBoolField(TEXT("writes")), Fixture, NiagaraFixture)); return true;
 }
 #endif

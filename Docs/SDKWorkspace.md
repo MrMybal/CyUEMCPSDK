@@ -11,8 +11,9 @@ Providers/Logs/Help templates, `ChatPanel`, attachment image viewer, thumbnail c
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The consumed SDK revision is `0545a80afa7bca5b9a20997d868fbf72c1a19840` (version 0.5.6).
+The current SDK revision is `791d4d7d7680213b282ec8529d248a10f8494d77` (version 0.7.0).
 `Resources/Native/Versions.json` records that revision and SHA-256 hashes of the actual UI sources.
+See [CyMCPSDK 0.7.0 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
 The source include deliberately makes compilation fail if an incompatible SDK application API changes;
 it does not fall back to the retired simplified interface. A reusable public SDK workspace API could
 replace this application-source bridge later without redesigning its screens.
@@ -79,9 +80,10 @@ In the chat, use the gear icon to open the SDK Providers/Logs/Help screens. To t
 account, select **Demo / Markdown (no AI)** in Providers and **Connect / New chat**. The demo reply is
 deterministic SDK sample text. Use a real provider separately when an actual model response is wanted.
 
-The annotated layout's isolated demo is `Builds/AnnotatedLayout/UE5.3/Lancer-Demo.cmd`. It was built
-with `-BuildRoot ./Builds/AnnotatedLayout` to preserve an already-open instance of the previous demo.
-Build.ps1 and PackageRelease.ps1 accept the same optional BuildRoot; their default remains `Builds`.
+Use the single reusable demo at `Builds/UE5.3/Lancer-Demo.cmd`. Build.ps1 defaults to UE 5.3,
+reuses that project and cleans compilation intermediates. Its BuildRoot names a single project
+directory. Earlier isolated validation projects were removed to recover disk space; their small
+reports remain. See [EditorSupports.md](EditorSupports.md) for the current build/cleanup workflow.
 
 ## Validation boundaries
 

@@ -84,7 +84,10 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
         if (codex != profiles.end()) std::rotate(profiles.begin(), codex, codex + 1);
     }
     save_profiles();
-    operations = registry(); mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP");
+    operations = registry();
+    McpServerOptions options;
+    options.changes = changes;
+    mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP", options);
     token = random_token(32);
     server = std::make_unique<LocalHttpServer>(token, [this](const Json& j, const CallContext& c) { return call(j, c); });
     url = "http://127.0.0.1:" + std::to_string(server->start()) + "/mcp";
@@ -193,22 +196,57 @@ Json Service::invoke(const Json& descriptor, const Json& arguments, const CallCo
     if (result.contains("path")) { result["taskId"] = owned->id; automatic_task.keep = true; }
     return result;
 }
+void Service::register_operation(Registry& registry, const Json& descriptor, const std::shared_ptr<Task>& bound, bool replace) {
+    Operation op;
+    op.name = descriptor.at("id");
+    op.description = descriptor.value("description", op.name);
+    op.read_only = !descriptor.value("mutates", false);
+    op.input_schema = native_schema(descriptor.at("inputSchema"));
+    op.output_schema = native_schema(descriptor.at("outputSchema"));
+    if (!bound) op.input_schema["properties"]["taskId"] = {{"type", "string"}, {"description", "Optional private SDK task returned by ue_task_begin"}};
+    if (op.output_schema.contains("properties") && op.output_schema["properties"].contains("path"))
+        op.output_schema["properties"]["taskId"] = {{"type", "string"}};
+    if (descriptor.contains("x-cy-unreal")) op.description += " Effects: " + descriptor["x-cy-unreal"].dump();
+    op.handler = [this, descriptor, bound](const auto& p, const auto& c) { return invoke(descriptor, p, c, bound); };
+    if (replace) registry.replace(std::move(op));
+    else registry.add(std::move(op));
+}
+void Service::refresh_operations(Json descriptions) {
+    std::lock_guard lock(mutex);
+    std::map<std::string, Json> before, after;
+    for (const auto& descriptor : descriptors) before.emplace(descriptor.at("id"), descriptor);
+    for (const auto& descriptor : descriptions) after.emplace(descriptor.at("id"), descriptor);
+    if (before == after) return;
+    const auto update = [&](Registry& target, const std::shared_ptr<Task>& bound) {
+        for (const auto& [name, descriptor] : before)
+            if (!after.contains(name)) target.remove(name);
+        for (const auto& [name, descriptor] : after) {
+            const auto previous = before.find(name);
+            if (previous == before.end() || previous->second != descriptor)
+                register_operation(target, descriptor, bound, previous != before.end());
+        }
+    };
+    update(*operations, {});
+    for (auto it = chat_registries.begin(); it != chat_registries.end();) {
+        auto target = it->first.lock();
+        auto bound = it->second.lock();
+        if (target && bound) { update(*target, bound); ++it; }
+        else it = chat_registries.erase(it);
+    }
+    descriptors = std::move(descriptions);
+    changes->publish("tools");
+}
 std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
     auto result = std::make_shared<Registry>(Policy([](const auto& c, const auto&, const auto&) {
         return c.principal == "authenticated-local" || c.principal == "local" ? Decision::allow : Decision::deny;
     }));
-    Json descriptions; { std::lock_guard lock(mutex); descriptions = descriptors; }
-    for (auto d : descriptions) {
-        Operation op;
-        op.name = d.at("id"); op.description = d.value("description", op.name);
-        op.read_only = !d.value("mutates", false);
-        op.input_schema = native_schema(d.at("inputSchema")); op.output_schema = native_schema(d.at("outputSchema"));
-        if (!bound) op.input_schema["properties"]["taskId"] = {{"type", "string"}, {"description", "Optional private SDK task returned by ue_task_begin"}};
-        if (op.output_schema.contains("properties") && op.output_schema["properties"].contains("path"))
-            op.output_schema["properties"]["taskId"] = {{"type", "string"}};
-        if (d.contains("x-cy-unreal")) op.description += " Effects: " + d["x-cy-unreal"].dump();
-        op.handler = [this, d, bound](const auto& p, const auto& c) { return invoke(d, p, c, bound); };
-        result->add(std::move(op));
+    {
+        std::lock_guard lock(mutex);
+        for (const auto& descriptor : descriptors) register_operation(*result, descriptor, bound);
+        if (bound) {
+            std::erase_if(chat_registries, [](const auto& entry) { return entry.first.expired(); });
+            chat_registries.emplace_back(result, bound);
+        }
     }
     if (!bound) {
         Operation begin; begin.name = "ue_task_begin"; begin.description = "Create a private native SDK task for imports and generated files; no project assets are owned by it.";
@@ -239,14 +277,12 @@ std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
     return result;
 }
 Json Service::call(const Json& j, const CallContext& c) {
-    std::shared_ptr<Registry> r; std::shared_ptr<McpServer> m;
-    { std::lock_guard lock(mutex); r = operations; m = mcp; }
-    if (j.value("jsonrpc", Json()) == "2.0") return m->handle(j, c);
-    return dispatch_app(*r, j, c);
+    if (j.value("jsonrpc", Json()) == "2.0") return mcp->handle(j, c);
+    return dispatch_app(*operations, j, c);
 }
 Json Service::command(const Json& j) {
     const auto action = j.at("action").get<std::string>();
-    if (action == "info") return {{"url", url}, {"token", token}, {"version", cymcp::version}, {"native", true}};
+    if (action == "info") return {{"url", url}, {"token", token}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT}, {"native", true}};
     if (action == "permissions") return {{"writes", writes.load()}};
     if (action == "writes") { writes = j.at("enabled").get<bool>(); return {{"enabled", writes.load()}}; }
     if (action == "profiles") { std::lock_guard lock(mutex); return profiles; }
@@ -265,7 +301,7 @@ Json Service::command(const Json& j) {
         }
         std::lock_guard lock(mutex); write_json(root / "profiles.json", draft); profiles = std::move(draft); return {{"saved", true}};
     }
-    if (action == "operations") { { std::lock_guard lock(mutex); descriptors = j.at("operations"); } auto r = registry(); auto m = std::make_shared<McpServer>(*r, "Cy Unreal MCP"); { std::lock_guard lock(mutex); operations = r; mcp = m; } return {{"updated", true}}; }
+    if (action == "operations") { refresh_operations(j.at("operations")); return {{"updated", true}}; }
     if (action == "providers") return providers->describe();
     throw Error("Unsupported", "Unknown service action");
 }
