@@ -1,8 +1,7 @@
-# SDK workspace in Unreal — 0.2.2
+# Native Chat Lab workspace in Unreal
 
-This version follows the user's instruction to take the updated CyMCPSDK interface as supplied,
-with only one added host control: **Capture active Unreal editor**. It replaces the earlier custom
-provider/settings pages and separate image/media preview implementation. Backup: `88a2ebb`.
+CyUEMCPSDK uses the official CyMCPSDK Chat Lab interface with one added Unreal control,
+**Capture active Unreal editor**. The workspace was introduced on `CPPMCP`.
 
 ## Reused interface
 

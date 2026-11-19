@@ -1,82 +1,30 @@
 # CyUEMCPSDK architecture
 
-**CPPMCP / 0.2.3:** [NativeEditorModule.md](NativeEditorModule.md) describes single-module embedding and
-[UnrealPython.md](UnrealPython.md) describes the optional engine Python bridge.
-The current UI architecture is documented in [SDKWorkspace.md](SDKWorkspace.md);
-the underlying native MCP architecture is documented in [CPPMCPMigration.md](CPPMCPMigration.md).
-The 0.1.x Python/CEF design below is retained as historical reference.
+CyUEMCPSDK 0.2.3 runs the CyMCPSDK 0.7.0 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the SDK source revision in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
 
-Native version 0.1.9. Source targets: Unreal Engine 4.27 and 5.0–5.8.
-See Compatibility.md for binary availability and validation; 5.0/5.1 are not compiled.
-A version is validated only after its actual compilation and runtime checks.
-
-## Shared foundations
-
-- **CyToolsCore 0.10.1** owns manifests, parameter validation, authenticated identities,
-  sessions, jobs, resource reservations, task files and the official MCP transport.
-- **CyUEMCPSDK** contains its own provider transports in `Bridge/cyue_mcp/providers`:
-  discovery, authentication, sessions, normalized events, process IO and descriptors.
-  CyAIConnectorLab was an implementation example only. It is not imported, installed,
-  searched for or needed at build/runtime. No external connector library is required.
-- **CyToolsCore** remains the shared tool runtime as requested; provider CLIs and an
-  optional local model engine are the actual execution backends.
-
-## Unreal modules
+## Modules and host integration
 
 | Module | Scope |
 |---|---|
-| CyUEMCPCore | Runtime registry, portable operation descriptors and handler context |
-| CyUEMCPBridge | Editor authenticated loopback endpoint for the Python SDK companion |
-| CyUEAssistant | Editor conversation panel consuming normalized connector events |
-| CyUELocalInference | Optional local inference integration; separate from cloud connectors |
-| CyUEMCP | Minimal host plugin: editor context, selection and explicitly gated edits |
+| `CyUEMCPCore` | Runtime operation registry, descriptors and task context |
+| `CyUEMCPBridge` | Editor operation registration, native SDK loading and game-thread dispatch |
+| `CyUEAssistant` | Editor host for Chat Lab, with Slate rendering, input and active editor capture |
+| `CyUEMCP` | Example Editor host that starts the service and registers context and selection tools |
 
-Other Unreal plugins depend on the Core module and register their operations under
-an owner name. They unregister on shutdown. The host loads optional Editor modules
-explicitly. A Runtime module must not import Slate, Editor, Python, MCP or AI runtimes.
+The Runtime module holds portable contracts, and the Editor modules own Unreal Editor, Slate, provider and Python integration. Existing products can generate a single renamed Editor module and start it from their own plugin. Every integration has its own local service, storage, connection descriptor and operation registry. [Embedded Editor module](NativeEditorModule.md)
 
-## Conversations
+## Call paths and permissions
 
-`Bridge/cyue_mcp/connectors.py` uses `create_transport`, `descriptors`, detection,
-connection, native sessions, send/cancel/disconnect from the integrated provider module. Connector
-choices come from descriptors, never an Unreal hardcoded list of provider commands.
-Unsupported transports stay visible as unavailable. Declared capabilities and test
-observations remain separate. A descriptor is not an implemented connector.
+The chat, native SDK client, CLI and external MCP clients invoke the same registered operations for the selected integration. The bridge serves authenticated loopback HTTP, and `CyUEMCPRelay.exe` provides the CLI and stdio MCP entry points. The local connection descriptor supplies transport authentication and editor identity. Business parameters describe the requested operation. [CLI and MCP](SDK070.md#cli-et-mcp)
 
-One editor companion is shared by the settings controller and all conversation tabs.
-Each tab owns a separate SDK session, provider conversation and web renderer. Closing
-a tab finishes its task without cancelling another tab. Connector presets come from
-Resources/Connectors JSON; model/transport settings are snapshotted when opening a conversation. Saved profile
-permissions synchronize to matching chats between turns without replacing native history.
+The Unreal write gate starts disabled per service and applies to modifying operations from each client. The chat tool attachment and provider filesystem access are separate controls. Unreal operations declare project effects, undo support and save behavior. Editor handlers run on the game thread and use transactions where applicable. Cancellation can stop a queued call before its handler starts. [Permissions](SDK070.md#autorisations) · [World and actor operations](WorldNiagaraTools.md)
 
-Each conversation belongs to an authenticated transport identity. Clients cannot
-claim ownership with a business parameter. One active turn per conversation;
-parallel conversations use separate transports. Codex App Server remains alive
-across turns. There is no implicit resume of the last account session and no fallback
-that resends a possibly billed request. Deltas and snapshots remain distinct events.
-Retained host event history is bounded. Cancellation precedes waiting for the actual
-worker exit and disconnect. Only owned processes are closed.
+Tool families are selected using engine compatibility, active Unreal plugins and the integration's support settings. Catalogue changes invalidate subscribed MCP client caches. Compatible chat providers can search, describe and call tools on demand. [Editor supports](EditorSupports.md) · [SDK options](SDK070.md#options-du-sdk)
 
-The current embedded conversational baselines do not enable arbitrary MCP tools for
-embedded agents. Exposing Unreal through CyTools MCP and granting an embedded agent
-tool access are separate capabilities and require separate validation. No capability
-is reported as tested merely because a provider supports it elsewhere.
+## Chat and storage
 
-Local inference uses the same internal Transport contract via `local.py`.
-Ollama, OpenRouter and Claude API use HTTP conversation transports with application-owned
-history. CodeBuddy, Command Code, Devin and unimplemented SDK/ACP alternatives remain
-explicitly unavailable. See Providers.md for precise coverage.
-The UI has one Assistant dock tab. Settings and all provider/local/log pages are
-children of it; switching settings preserves the conversation widgets.
+Each conversation owns its provider session, transcript and working context. The SDK manages provider discovery and streaming, and Unreal supplies rendering and editor context. The owning plugin supplies the UI entry point. [Chat Lab workspace](SDKWorkspace.md)
 
-## File and operation ownership
+The service stores profiles, transcripts and persistent exports under the owning integration's project `Saved` directory. Task files live in private workspaces. Finishing a task removes its workspace and preserves exports and integrated project assets. Use `ue_task_export` to retain a generated file before finishing its task. [Task ownership](CPPMCPMigration.md#external-clients-and-task-ownership)
 
-AI task inputs are automatically imported into private job workspaces using Core.
-Generated intermediate files belong to the task; export wanted files before
-FinishTask. Unreal assets integrated into a project are persistent project changes,
-not temporary files to delete during task cleanup. An operation declares this effect,
-its permissions, transaction/undo support and whether it saves to disk.
-
-## Rich assistant panel
-
-See [AssistantUI.md](AssistantUI.md). Only a packaged local page receives the native UObject bridge. Navigation and popups are blocked; explicit HTTP(S) links open externally. Markdown content is sanitized. Attachment bytes are never sent through console logs. The Core remains UI-free.
+The optional Python bridge uses Unreal's embedded interpreter and exposes the same registered Editor operations. A generated module uses a distinct reflected class name per plugin. [Unreal Python bridge](UnrealPython.md)

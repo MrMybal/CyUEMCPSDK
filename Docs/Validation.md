@@ -1,6 +1,7 @@
 # Validation — 0.1.5
 
-For the current native CPPMCP branch, read [CPPMCPValidation.md](CPPMCPValidation.md).
+For current native validation with CyMCPSDK 0.7.0, read [SDK070.md](SDK070.md#validation-locale).
+The initial migration checks are recorded in [CPPMCPValidation.md](CPPMCPValidation.md).
 The 0.1.x evidence below describes the previous implementation.
 
 Run `Runtime/python/Scripts/python -m pytest Tests -q` after setup and installation
