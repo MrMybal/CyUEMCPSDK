@@ -13,15 +13,19 @@ struct CYUEMCPCORE_API FCyUEContext {
  bool OutputPath(const FString& Relative,FString& Out) const;
 };
 using FCyUEHandler=TFunction<FCyUEResult(const FCyUEContext&,const TSharedRef<FJsonObject>&)>;
+/** Empty reason means available. The host supplies policy; Core has no Editor/plugin dependencies. */
+using FCyUEAvailability=TFunction<FString(const FString&)>;
 struct CYUEMCPCORE_API FCyUEOperation {
  FName Owner; TSharedPtr<FJsonObject> Descriptor; bool bMutates=false; FCyUEHandler Handler;
 };
 /** Game-thread registry. Registration is owned by a plugin; shutdown unregisters it. */
 class CYUEMCPCORE_API FCyUERegistry {
  TMap<FString,FCyUEOperation> Operations;
+ TMap<FName,FCyUEAvailability> Availability;
 public:
  bool Register(FName Owner,const TSharedRef<FJsonObject>& Descriptor,bool bMutates,FCyUEHandler Handler,FString& Error);
  void UnregisterOwner(FName Owner);
+ void SetOwnerAvailability(FName Owner,FCyUEAvailability Policy);
  TArray<TSharedPtr<FJsonValue>> Describe() const;
  FCyUEResult Execute(const FString& Id,const FCyUEContext& Context,const TSharedRef<FJsonObject>& Parameters,bool bAllowWrites);
 };

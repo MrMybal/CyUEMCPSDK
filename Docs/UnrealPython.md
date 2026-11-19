@@ -1,10 +1,16 @@
 # Unreal embedded Python — 0.2.3
 
+The native [asset/Blueprint tools](BlueprintTools.md) extend this bridge with graph inspection and
+transactional editing. Call them through the same prefixed EditorTools.call_tool helper; Python is
+not required to use them through MCP.
+
 CyMCPSDK and CyUI remain native C++. The Editor bridge invokes Unreal's PythonScriptPlugin through
 IPythonScriptPlugin::ExecPythonCommandEx on the game thread. It starts no Python process, installs
 no venv/pip/runtime bundle, and does not modify the upstream SDK/CyUI checkouts. The reference plugin
 enables the installed engine plugin as an optional dependency. Native assistant/MCP remain functional
-when it is disabled or unavailable; Python requests return PythonUnavailable.
+when it is disabled or unavailable. The support policy returns SupportUnavailable with its precise
+reason and hides execution from the catalogue; ue_python_status remains callable. See
+[EditorSupports.md](EditorSupports.md) for activation and version/plugin detection.
 
 ## AI tools
 

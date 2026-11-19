@@ -1,6 +1,20 @@
 # CyUEMCPSDK 0.2.3 — CPPMCP
 
+Native asset/Blueprint inspection and transactional K2 graph editing are described in
+[Docs/BlueprintTools.md](Docs/BlueprintTools.md). The same C++ tools are accessible through MCP and
+Unreal Python, including renamed single Editor module integrations.
+
+Native [world/actor and Niagara tools](Docs/WorldNiagaraTools.md) extend the same registry with map
+management, actor/component editing, Niagara parameters and native stack editing.
+
+Support activation, version/plugin detection and the single reusable validation project are described
+in [Docs/EditorSupports.md](Docs/EditorSupports.md). [Material and MaterialInstance tools](Docs/MaterialTools.md)
+support graph inspection and basic editing, and typed parameter overrides. Dedicated native tools
+also cover PCG, AnimGraph, MetaSound, Cascade, SoundCue, Animation, Control Rig and Motion Design.
+See [Docs/SpecializedEditorTools.md](Docs/SpecializedEditorTools.md).
+
 This branch embeds the official **CyMCPSDK C++ runtime and complete native Chat Lab interface**.
+See [CyMCPSDK 0.7.0 integration](Docs/SDK070.md) for the native CLI, MCP and SDK build pin.
 The Python companion/runtime and CEF interface have been replaced.
 Optional editor automation uses Unreal's embedded Python through a native C++ bridge.
 Read [Unreal Python](Docs/UnrealPython.md) and [the single Editor module generator](Docs/NativeEditorModule.md).

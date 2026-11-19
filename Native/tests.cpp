@@ -13,7 +13,7 @@ Json view(void* v, const Json& json) { auto* p = cyue_view_command(v, json.dump(
 int operation(void*, const char*, const char*, const char*, const char*, CyNativeCancelled, void*, char* output, uint32_t capacity) {
     const std::string result = R"({"result":{"native":true}})"; if (capacity <= result.size()) return -1; std::copy(result.begin(), result.end(), output); return static_cast<int>(result.size());
 }
-int main() {
+int main(int argc, char** argv) {
     std::set_terminate([] { try { if (auto e = std::current_exception()) std::rethrow_exception(e); } catch (const std::exception& e) { std::cerr << "TERMINATE: " << e.what() << std::endl; } std::_Exit(3); });
     auto storage = std::filesystem::temp_directory_path() / ("cyue-native-test-" + random_token(16));
     void* service = nullptr; void* a = nullptr; void* b = nullptr;
@@ -54,6 +54,55 @@ int main() {
         command(service, {{"action", "writes"}, {"enabled", true}});
         require(!client.call_tool("ue_mutate", Json::object()).value("isError", false), "Explicit editor mutation gate");
         command(service, {{"action", "writes"}, {"enabled", false}});
+        require(argc == 2, "Relay test executable is available");
+        {
+            const PrivateFile connection("editor.json", info.dump());
+            ProcessOptions relay_options;
+            relay_options.executable = std::filesystem::u8path(argv[1]);
+            relay_options.arguments = {"--editor", path_utf8(connection.path())};
+            McpClient relay(relay_options);
+            relay.connect();
+            client.start_notifications({{"toolsListChanged", true}});
+            relay.start_notifications({{"toolsListChanged", true}});
+            const auto count = client.list_tools().size();
+            require(relay.list_tools().size() == count, "Same starting catalogue through HTTP and stdio");
+            auto expanded = config["operations"];
+            for (int i = 0; i < 65; ++i) {
+                auto extra = expanded.front();
+                extra["id"] = "ue_fixture_page_" + std::to_string(i);
+                expanded.push_back(extra);
+            }
+            command(service, {{"action", "operations"}, {"operations", expanded}});
+            const auto deadline = Clock::now() + std::chrono::seconds(7);
+            while ((client.notification_status().at("revision") == 0 ||
+                    relay.notification_status().at("revision") == 0 ||
+                    client.list_tools().size() != count + 65 || relay.list_tools().size() != count + 65) &&
+                   Clock::now() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            require(client.notification_status().at("revision") != 0 &&
+                    relay.notification_status().at("revision") != 0, "HTTP and stdio announce tool changes");
+            const auto page = client.list_tools_page();
+            require(page.contains("nextCursor") && client.list_tools().size() == count + 65,
+                    "HTTP cache refresh exposes the full paginated catalogue before its TTL");
+            require(relay.list_tools().size() == count + 65, "Stdio still enumerates the full catalogue");
+            const auto revision = client.notification_status().at("revision");
+            command(service, {{"action", "operations"}, {"operations", config["operations"]}});
+            const auto removed_deadline = Clock::now() + std::chrono::seconds(3);
+            while (client.notification_status().at("revision") == revision && Clock::now() < removed_deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            require(client.notification_status().at("revision") != revision && client.list_tools().size() == count,
+                    "Removal invalidates the catalogue before TTL");
+            bool stale_cursor = false;
+            try { client.list_tools_page(page.at("nextCursor").get<std::string>()); }
+            catch (const Error&) { stale_cursor = true; }
+            require(stale_cursor, "An expired catalogue cursor cannot be used after tool removal");
+            bool removed_tool = false;
+            try { removed_tool = client.call_tool("ue_fixture_page_64", Json::object()).value("isError", false); }
+            catch (const Error&) { removed_tool = true; }
+            require(removed_tool, "Stale discovery cannot call a removed operation");
+            relay.stop_notifications();
+            client.stop_notifications();
+        }
         require(std::filesystem::is_empty(storage / "tasks"), "Read-only and completed non-file calls do not leak anonymous tasks");
         auto begin = client.call_tool("ue_task_begin", Json::object()); auto id = begin.at("structuredContent").at("taskId");
         auto source = storage / "original.txt"; { std::ofstream file(source); file << "original"; }

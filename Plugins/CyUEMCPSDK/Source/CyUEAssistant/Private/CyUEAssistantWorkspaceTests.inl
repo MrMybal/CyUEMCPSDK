@@ -126,3 +126,127 @@ bool FCySDKWorkspace::RunTest(const FString&) {
     FSlateApplication::Get().AddWindow(WindowA.ToSharedRef()); FSlateApplication::Get().AddWindow(WindowB.ToSharedRef());
     AddCommand(new FCyWorkspaceWait(this)); return true;
 }
+
+namespace {
+class FCyChatToolWait : public IAutomationLatentCommand {
+    FAutomationTestBase* Test;
+    TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> Runtime;
+    TSharedPtr<SCyNativeAssistant> View;
+    TSharedPtr<SWindow> Window;
+    UWorld* World;
+    TWeakObjectPtr<AActor> Actor;
+    bool PreviousWrites, WasDirty;
+    int Stage = 0;
+    double Started = FPlatformTime::Seconds();
+
+    void Writes(bool Enabled) {
+        Runtime->Call(Enabled ? TEXT("{\"action\":\"writes\",\"enabled\":true}") :
+                                TEXT("{\"action\":\"writes\",\"enabled\":false}"));
+    }
+    void Send(const FString& Text) {
+        auto Request = MakeShared<FJsonObject>();
+        Request->SetStringField(TEXT("action"), TEXT("send"));
+        Request->SetStringField(TEXT("text"), Text);
+        View->Command(Request);
+    }
+    bool Finish() {
+        Writes(PreviousWrites);
+        if (Actor.IsValid()) World->DestroyActor(Actor.Get());
+        World->GetOutermost()->SetDirtyFlag(WasDirty);
+        Window->RequestDestroyWindow();
+        View.Reset();
+        Window.Reset();
+        return true;
+    }
+public:
+    FCyChatToolWait(FAutomationTestBase* In, TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> InRuntime,
+                    UWorld* InWorld, AActor* InActor, bool InWasDirty, bool InWrites)
+        : Test(In), Runtime(MoveTemp(InRuntime)), World(InWorld), Actor(InActor), PreviousWrites(InWrites), WasDirty(InWasDirty) {
+        FCyAssistantContext Context;
+        Context.Id = TEXT("sdk-test:tool");
+        Context.Label = TEXT("Local Chat Lab fixture");
+        Context.AutomaticConnection = false;
+        View = SNew(SCyNativeAssistant).Context(Context);
+        Window = SNew(SWindow).Title(FText::FromString(Context.Label)).ClientSize(FVector2D(920, 680))[View.ToSharedRef()];
+        Window->SetTag(FName(TEXT("MCP.NativeAssistantWindow")));
+        AssistantWindows.Add(Window);
+        FSlateApplication::Get().AddWindow(Window.ToSharedRef());
+        View->Command(FString(TEXT("{\"action\":\"new_chat\",\"profile\":\"cyue-sdk-upgrade-fixture\"}")));
+    }
+    bool Update() override {
+        if (!Actor.IsValid() || FPlatformTime::Seconds() - Started > 55) {
+            Test->AddError(FString::Printf(TEXT("Local Chat Lab fixture timed out at stage %d"), Stage));
+            return Finish();
+        }
+        const auto State = CyUEJson::Parse(View->Command(FString(TEXT("{\"action\":\"state\"}"))));
+        if (!State || !State->HasField(TEXT("messages"))) return false;
+        const auto& Messages = State->GetArrayField(TEXT("messages"));
+        const bool Busy = State->GetBoolField(TEXT("busy"));
+        const FString Latest = Messages.Num() ? Messages.Last()->AsObject()->GetStringField(TEXT("text")) : FString();
+        const FString Error = State->GetStringField(TEXT("error_message"));
+        if (Stage < 4 && !Busy && !Error.IsEmpty()) {
+            Test->AddError(FString::Printf(TEXT("Local provider failed at stage %d: %s"), Stage, *Error));
+            return Finish();
+        }
+        if (Stage == 0 && View->GeometryCount()) {
+            Writes(false);
+            Send(TEXT("CYUE_FIXTURE_ACTOR=") + Actor->GetPathName());
+            ++Stage;
+        } else if (Stage == 1 && !Busy && Messages.Num() >= 2) {
+            Test->TestTrue(TEXT("On-demand chat receives the editor mutation denial"), Latest.Contains(TEXT("CYUE_CHAT_TOOL_DENIED")));
+            Test->TestEqual(TEXT("Denied chat action leaves the real actor unchanged"), Actor->GetActorLabel(), FString(TEXT("CYUE_CHAT_ORIGINAL")));
+            Writes(true);
+            Send(TEXT("CYUE_FIXTURE_ACTOR=") + Actor->GetPathName());
+            ++Stage;
+        } else if (Stage == 2 && !Busy && Messages.Num() >= 4) {
+            Test->TestTrue(TEXT("Chat searched, described and called the actual Unreal operation"), Latest.Contains(TEXT("CYUE_CHAT_TOOL_OK")));
+            Test->TestEqual(TEXT("Authorized chat tool changed the real actor"), Actor->GetActorLabel(), FString(TEXT("CYUE_CHAT_MUTATED")));
+            Send(TEXT("CYUE_FIXTURE_STREAM"));
+            ++Stage;
+        } else if (Stage == 3 && Busy && Latest.Contains(TEXT("CYUE_STREAM_PARTIAL"))) {
+            Test->TestFalse(TEXT("First streamed text arrived before completion"), Latest.Contains(TEXT("CYUE_STREAM_COMPLETE")));
+            View->Command(FString(TEXT("{\"action\":\"cancel\"}")));
+            ++Stage;
+        } else if (Stage == 4 && !Busy) {
+            Test->TestEqual(TEXT("Chat cancellation interrupts the active turn"), State->GetStringField(TEXT("phase")), FString(TEXT("interrupted")));
+            Test->TestFalse(TEXT("A cancelled chat does not receive the final delta"), Latest.Contains(TEXT("CYUE_STREAM_COMPLETE")));
+            return Finish();
+        }
+        return false;
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyChatToolUpgrade, "CyUEMCP.Assistant.SDKToolRoundTrip", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCyChatToolUpgrade::RunTest(const FString&) {
+    FString Endpoint;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("CyUEChatFixture="), Endpoint)) {
+        AddInfo(TEXT("Provide the local CyUEEditorCheck chat fixture to exercise streaming and Unreal tools."));
+        return true;
+    }
+    auto Runtime = FCyUEBridgeModule::Get().GetRuntime();
+    auto* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+    if (!Runtime || !World || !Endpoint.StartsWith(TEXT("http://127.0.0.1:"))) {
+        AddError(TEXT("Local Chat Lab test requires the Editor and a loopback fixture."));
+        return false;
+    }
+    TArray<TSharedPtr<FJsonValue>> Profiles;
+    const FString ProfilesJson = Runtime->Call(TEXT("{\"action\":\"profiles\"}"));
+    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ProfilesJson), Profiles);
+    bool Found = false;
+    for (const auto& Value : Profiles) {
+        auto Profile = Value->AsObject();
+        if (!Profile || Profile->GetStringField(TEXT("id")) != TEXT("cyue-sdk-upgrade-fixture")) continue;
+        Found = Profile->GetStringField(TEXT("provider")) == TEXT("openai-compatible") &&
+                Profile->GetObjectField(TEXT("settings"))->GetStringField(TEXT("base_url")) == Endpoint &&
+                Profile->GetStringField(TEXT("api_key_env")).IsEmpty();
+    }
+    if (!Found) { AddError(TEXT("No matching offline fixture profile")); return false; }
+    const auto Permissions = CyUEJson::Parse(Runtime->Call(TEXT("{\"action\":\"permissions\"}")));
+    const bool WasDirty = World->GetOutermost()->IsDirty();
+    auto* Actor = World->SpawnActor<AActor>();
+    if (!Actor || !Permissions) { AddError(TEXT("Cannot prepare the chat actor fixture")); return false; }
+    Actor->SetActorLabel(TEXT("CYUE_CHAT_ORIGINAL"));
+    AddCommand(new FCyChatToolWait(this, Runtime, World, Actor, WasDirty, Permissions->GetBoolField(TEXT("writes"))));
+    return true;
+}

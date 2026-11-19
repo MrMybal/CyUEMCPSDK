@@ -1,7 +1,7 @@
 param(
  [string]$SDKRoot=(Join-Path $PSScriptRoot '../../CyMCPSDK'),
  [string]$CyUIRoot=(Join-Path $PSScriptRoot '../../CyImgui_Interface'),
- [string]$Configuration='Release', [switch]$SkipTests
+ [string]$Configuration='Release', [string]$SDKRevision, [switch]$SkipTests, [switch]$KeepBuildFiles
 )
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
@@ -10,7 +10,23 @@ if (!$CMake) { $CMake='C:/Program Files/Microsoft Visual Studio/2022/Community/C
 if (!(Test-Path -LiteralPath $CMake)) { throw 'Install CMake 3.24+ or the Visual Studio CMake component.' }
 $SDKRoot=(Resolve-Path -LiteralPath $SDKRoot).Path
 $CyUIRoot=(Resolve-Path -LiteralPath $CyUIRoot).Path
+$NativeResources=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Native'
+$VersionFile=Join-Path $NativeResources 'Versions.json'
+if(!$SDKRevision){$SDKRevision=(Get-Content -LiteralPath $VersionFile -Raw | ConvertFrom-Json).sdk_commit}
+$SDKGit=@('-C',$SDKRoot,'-c',"safe.directory=$($SDKRoot.Replace('\','/'))")
+function Get-SdkHead {
+ $Commit=& git @SDKGit rev-parse HEAD
+ if($LASTEXITCODE){throw 'Cannot identify upstream SDK revision'}
+ $Changes=& git @SDKGit status --porcelain
+ if($LASTEXITCODE -or $Changes){throw 'Build from a clean CyMCPSDK checkout to identify the revision in the binary.'}
+ return $Commit
+}
+$SDKCommit=Get-SdkHead
+if($SDKRevision -notmatch '^[a-f0-9]{40}$' -or $SDKCommit -ne $SDKRevision){throw "CyMCPSDK checkout at $SDKCommit, expected full revision $SDKRevision."}
+$SDKVersion=[regex]::Match((Get-Content -LiteralPath "$SDKRoot/CMakeLists.txt" -Raw),'project\(CyMCPSDK VERSION ([\d.]+)').Groups[1].Value
+if(!$SDKVersion){throw 'Cannot identify upstream SDK version'}
 $Build=Join-Path $Root 'Builds/Native'
+try {
 $Testing=if($SkipTests){'OFF'}else{'ON'}
 & $CMake -S "$Root/Native" -B $Build -G 'Visual Studio 17 2022' -A x64 "-DCYMCP_SOURCE_DIR=$SDKRoot" "-DCYMCP_CYUI_SOURCE_DIR=$CyUIRoot" "-DBUILD_TESTING=$Testing"
 if($LASTEXITCODE){throw 'Native configure failed'}
@@ -20,6 +36,7 @@ if (!$SkipTests) {
  & (Join-Path (Split-Path $CMake) 'ctest.exe') --test-dir $Build -C $Configuration --output-on-failure
  if($LASTEXITCODE){throw 'Native tests failed'}
 }
+if((Get-SdkHead) -ne $SDKCommit){throw 'CyMCPSDK revision changed during compilation'}
 & $CMake --install $Build --config $Configuration --prefix "$Root/Plugins/CyUEMCPSDK" --component Native
 if($LASTEXITCODE){throw 'Native staging failed'}
 $Catalogue=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Connectors/providers.json'
@@ -36,11 +53,21 @@ foreach($Entry in @(@('nlohmann/LICENSE.MIT','nlohmann-json-MIT.txt'),@('httplib
 }
 Copy-Item -LiteralPath "$CyUIRoot/third_party/miniz/LICENSE" -Destination "$Notices/Miniz.txt" -Force
 Copy-Item -LiteralPath "$SDKRoot/Documentation" -Destination "$Root/Plugins/CyUEMCPSDK/Resources/Native/Win64" -Recurse -Force
-$SDKCommit=(& git -C $SDKRoot -c "safe.directory=$($SDKRoot.Replace('\','/'))" rev-parse HEAD)
-if($LASTEXITCODE){throw 'Cannot identify upstream SDK revision'}
 $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-@{sdk_commit=$SDKCommit;ui_sources=$UIHashes;interface='upstream-chat-lab';host_addition='active-unreal-editor-capture'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$Root/Plugins/CyUEMCPSDK/Resources/Native/Versions.json" -Encoding utf8
+[ordered]@{ui_sources=$UIHashes;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
 Write-Output 'Native CyMCPSDK/CyUI runtime and notices staged. No Python/CEF installation is required.'
+if(Test-Path -LiteralPath "$Build/$Configuration/CyUEEditorCheck.exe"){
+ New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
+ foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){Copy-Item -LiteralPath "$Build/$Configuration/$Tool" -Destination "$Root/Reports/Tools/$Tool" -Force}
+}
+} finally {
+ if(!$KeepBuildFiles -and (Test-Path -LiteralPath $Build)){
+  $Resolved=(Resolve-Path -LiteralPath $Build).Path
+  $Expected=[IO.Path]::GetFullPath((Join-Path $Root 'Builds/Native'))
+  if($Resolved -ne $Expected -or (Get-Item -LiteralPath $Resolved -Force).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)){throw "Unsafe native build cleanup target: $Resolved"}
+  Remove-Item -LiteralPath $Resolved -Recurse -Force
+ }
+}

@@ -1,5 +1,11 @@
 #include "CyUEBridge.h"
 #include "CyUEPython.h"
+#include "CyUEAssetTools.h"
+#include "CyUELevelTools.h"
+#include "CyUENiagaraTools.h"
+#include "CyUEEditorSupports.h"
+#include "CyUEMaterialTools.h"
+#include "CyUESpecializedTools.h"
 #include "Async/Async.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/FileManager.h"
@@ -111,6 +117,13 @@ bool FCyNativeRuntime::Start(FString& Error) {
     if (!Info) { Error = TEXT("Native SDK returned invalid endpoint information"); return false; }
     Info->SetNumberField(TEXT("pid"), FPlatformProcess::GetCurrentProcessId());
     Info->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
+    Info->SetStringField(TEXT("plugin"), Plugin->GetName());
+    Info->SetStringField(TEXT("library"), FPaths::ConvertRelativePathToFull(Path));
+    FString SDKVersion, SDKCommit;
+    Info->TryGetStringField(TEXT("version"), SDKVersion);
+    Info->TryGetStringField(TEXT("sdk_commit"), SDKCommit);
+    UE_LOG(LogTemp, Display, TEXT("%s loaded CyMCPSDK %s (%s) from %s"),
+        *Plugin->GetName(), *SDKVersion, *SDKCommit, *FPaths::ConvertRelativePathToFull(Path));
     ConnectionFile = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("CyUEMCPSDK"), FString::Printf(TEXT("editor-%u.connection.json"), FPlatformProcess::GetCurrentProcessId()));
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(ConnectionFile), true);
     if (!FFileHelper::SaveStringToFile(CyUEJson::Stringify(Info.ToSharedRef()), *ConnectionFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { Error = TEXT("Cannot publish editor connection descriptor"); return false; }
@@ -126,11 +139,41 @@ FCyNativeRuntime::~FCyNativeRuntime() {
 FString FCyNativeRuntime::Call(const FString& JSON) { if (!Service) return TEXT("{}"); FTCHARToUTF8 InputJSON(*JSON); auto* Text = Command(Service, InputJSON.Get()); FString Result = UTF8_TO_TCHAR(Text); Free(Text); return Result; }
 FString FCyNativeRuntime::CallView(void* View, const FString& JSON) { FTCHARToUTF8 InputJSON(*JSON); auto* Text = ViewCommand(View, InputJSON.Get()); FString Result = UTF8_TO_TCHAR(Text); Free(Text); return Result; }
 void FCyNativeRuntime::RefreshOperations() { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("operations")); O->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe()); const FString JSON = CyUEJson::Stringify(O); if (JSON != LastOperations) { Call(JSON); LastOperations = JSON; } }
+namespace {
+void UnregisterEditorTools()
+{
+    CyUEEditorSupports::Unregister();
+    CyUEPython::Unregister();
+    CyUEAssetTools::Unregister();
+    CyUELevelTools::Unregister();
+    CyUENiagaraTools::Unregister();
+    CyUEMaterialTools::Unregister();
+    CyUESpecializedTools::Unregister();
+}
+}
+
 bool FCyUEBridgeModule::Start() {
     check(IsInGameThread()); if (Runtime) return true;
-    CyUEPython::Unregister(); CyUEPython::Register();
+    UnregisterEditorTools();
+    CyUEAssetTools::Register();
+    CyUELevelTools::Register();
+    CyUENiagaraTools::Register();
+    CyUEMaterialTools::Register();
+    CyUESpecializedTools::Register();
+    CyUEPython::Register();
+    CyUEEditorSupports::Register();
     auto Candidate = MakeShared<FCyNativeRuntime, ESPMode::ThreadSafe>(); FString Error;
-    if (!Candidate->Start(Error)) { CyUEPython::Unregister(); UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error); return false; }
+    if (!Candidate->Start(Error)) {
+        UnregisterEditorTools();
+        UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error);
+        return false;
+    }
     Runtime = Candidate; return true;
 }
-void FCyUEBridgeModule::Stop() { if (Runtime) { Runtime->BeginStop(); Runtime.Reset(); } CyUEPython::Unregister(); }
+void FCyUEBridgeModule::Stop() {
+    if (Runtime) {
+        Runtime->BeginStop();
+        Runtime.Reset();
+    }
+    UnregisterEditorTools();
+}

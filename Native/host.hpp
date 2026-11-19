@@ -1,5 +1,6 @@
 #pragma once
 #include "CyNativeABI.h"
+#include <cymcp/changes.hpp>
 #include <cymcp/chat_ui.hpp>
 #include <cymcp/local.hpp>
 #include <cymcp/mcp.hpp>
@@ -24,7 +25,9 @@ struct Service {
     std::mutex mutex;
     Json descriptors = Json::array(), profiles = Json::array();
     std::shared_ptr<ProviderRegistry> providers = std::make_shared<ProviderRegistry>();
+    std::shared_ptr<ChangeFeed> changes = std::make_shared<ChangeFeed>();
     std::shared_ptr<Registry> operations;
+    std::vector<std::pair<std::weak_ptr<Registry>, std::weak_ptr<Task>>> chat_registries;
     std::shared_ptr<McpServer> mcp;
     std::unique_ptr<LocalHttpServer> server;
     std::map<std::string, std::shared_ptr<Task>> tasks;
@@ -37,6 +40,8 @@ struct Service {
     ~Service();
     std::shared_ptr<Task> task(const std::string& owner);
     std::shared_ptr<Registry> registry(std::shared_ptr<Task> = {});
+    void refresh_operations(Json descriptions);
+    void register_operation(Registry&, const Json&, const std::shared_ptr<Task>&, bool replace = false);
     Json call(const Json&, const CallContext&);
     Json command(const Json&);
     Json profile(const std::string&);
