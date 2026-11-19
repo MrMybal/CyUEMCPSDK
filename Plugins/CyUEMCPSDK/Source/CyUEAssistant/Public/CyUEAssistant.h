@@ -8,6 +8,7 @@ class SWidget;
 struct FCyAssistantContext
 {
     FString Id, Label, Plugin, Asset, File;
+    bool AutomaticConnection = true;
 };
 class CYUEASSISTANT_API ICyUEAssistantModule : public IModuleInterface
 {

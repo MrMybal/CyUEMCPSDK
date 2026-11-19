@@ -1,5 +1,5 @@
 #include "CyNativeABI.h"
-#include "preview_fixtures.hpp"
+#include "workspace_fixtures.hpp"
 #include <cymcp/mcp.hpp>
 #include <filesystem>
 #include <fstream>
@@ -24,6 +24,9 @@ int main() {
             const auto json = parse_json(request.body);
             const auto& messages = json.at("messages");
             const auto answer = messages.back().at("content").is_string() ? messages.back().at("content").get<std::string>() : "attachment";
+            if (answer.find("fixture-reject") != std::string::npos) {
+                reply.status = 400; reply.set_content(R"({"error":{"message":"The 'fixture-model' model is not supported when using Codex with this account.","code":"model_not_found"}})", "application/json"); return;
+            }
             const auto content = Json{{"choices", Json::array({{{"index", 0}, {"delta", {{"content", "fixture reply: " + answer}}}, {"finish_reason", "stop"}}})}};
             reply.set_content("data: " + content.dump() + "\n\ndata: [DONE]\n\n", "text/event-stream");
         });
@@ -69,25 +72,23 @@ int main() {
         for (int n = 0; n < 3; ++n) { cyue_view_frame(a, 920, 680, .016f, texture, sink, &draws); cyue_view_frame(b, 920, 680, .016f, texture, sink, &draws); }
         require(draws > 0, "Real CyUI draw geometry and dynamic fonts");
         require(view(a, {{"action", "state"}}).at("draft") == "draft A", "View A draft");
-        const auto fixtures = storage / "fixtures"; write_preview_fixtures(fixtures);
-        auto preview = [&](void* v, const char* name, bool pixels) {
-            view(v, {{"action", "preview_file"}, {"path", path_utf8(fixtures / name)}});
-            for (int n = 0; n < 1000; ++n) {
-                cyue_view_frame(v, 920, 680, .016f, texture, sink, &draws);
-                auto s = view(v, {{"action", "preview_state"}}); require(s.value("error", "").empty(), "Preview through native CyUI ABI");
-                if (s.value("ready", false) && (!pixels || s.value("frame", uint64_t(0)) > 0)) return s;
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            }
-            throw std::runtime_error("CyUI preview timed out");
-        };
-        auto cube = preview(a, "cube.glb", true); require(cube.at("triangles") == 12 && cube.at("width") > 0, "GLB texture reaches CyUI draw adapter");
-        auto movie = preview(b, "motion.mp4", true); require(movie.at("duration") > 2.9, "MP4 first frame reaches independent CyUI view");
-        view(a, {{"action", "preview_close"}}); cyue_view_frame(a, 920, 680, .016f, texture, sink, &draws);
-        require(!view(a, {{"action", "preview_state"}}).value("active", true) && view(b, {{"action", "preview_state"}}).value("ready", false), "Closing mesh leaves independent video ready");
-        view(b, {{"action", "preview_control"}, {"mute", true}, {"play", true}});
-        std::this_thread::sleep_for(std::chrono::milliseconds(250)); cyue_view_frame(b, 920, 680, .016f, texture, sink, &draws);
-        require(view(b, {{"action", "preview_state"}}).at("position") > .05, "Video controls cross the native ABI");
-        view(b, {{"action", "preview_close"}});
+        const auto fixtures = storage / "fixtures"; write_workspace_fixtures(fixtures);
+        require(view(a, {{"action", "state"}}).value("upstream_workspace", false), "Use the actual installed SDK App");
+        view(a, {{"action", "settings"}, {"page", 1}});
+        for (int n = 0; n < 3; ++n) cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        require(view(a, {{"action", "state"}}).at("page") == 1, "Actual SDK provider workspace renders");
+        view(a, {{"action", "settings"}, {"page", 2}}); cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        view(a, {{"action", "settings"}, {"open", false}});
+        view(a, {{"action", "attach"}, {"files", Json::array({path_utf8(fixtures / "checker.png")})}});
+        for (int n = 0; n < 300 && view(a, {{"action", "state"}}).at("image_textures") == 0; ++n) { cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws); std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+        require(view(a, {{"action", "state"}}).at("image_textures") > 0, "SDK draft image thumbnail reaches Slate texture bridge");
+        const auto capture = view(a, {{"action", "capture_control"}});
+        require(!capture.empty(), "Capture button anchored in the SDK status row");
+        cyue_view_input(a, Json{{"type", "mouse"}, {"x", capture.at("x").get<float>() + capture.at("width").get<float>() / 2}, {"y", capture.at("y").get<float>() + capture.at("height").get<float>() / 2}}.dump().c_str());
+        cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        cyue_view_input(a, R"({"type":"button","button":0,"down":true})"); cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        cyue_view_input(a, R"({"type":"button","button":0,"down":false})"); cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        require(view(a, {{"action", "events"}}).at("events").at(0).at("action") == "captureEditor", "Actual status-row capture button sends the host event");
         view(a, {{"action", "asset"}, {"reference", {{"path", "/Game/Fixture.Fixture"}, {"name", "Fixture"}, {"class", "Material"}}}});
         view(a, {{"action", "send"}, {"text", "first turn"}});
         view(b, {{"action", "send"}, {"text", "independent turn"}});
@@ -98,6 +99,12 @@ int main() {
         auto first = wait(a); auto second = wait(b);
         require(first["messages"][1]["text"].get<std::string>().find("/Game/Fixture.Fixture") != std::string::npos, "Asset references reach real provider as metadata");
         require(second["messages"][1]["text"].get<std::string>().find("independent turn") != std::string::npos, "Independent provider conversation");
+        view(a, {{"action", "send"}, {"text", "fixture-reject"}});
+        Json rejected;
+        for (int n = 0; n < 500; ++n) { rejected = view(a, {{"action", "state"}}); if (!rejected.value("busy", false) && !rejected.value("error", "").empty()) break; std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
+        require(rejected.value("error_message", "").find("model is not supported") != std::string::npos, "Actual provider explanation reaches Unreal state");
+        require(rejected.at("messages").back().value("error_message", "").find("model is not supported") != std::string::npos, "Failed SDK transcript row retains the provider explanation");
+        cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
         view(b, {{"action", "draft"}, {"text", "draft B"}});
         auto capture_directory = view(a, {{"action", "capture_directory"}}).at("path").get<std::string>();
         { std::ofstream capture(std::filesystem::u8path(capture_directory) / "fixture.png"); capture << "fixture"; }

@@ -40,6 +40,11 @@ utilisateurs ; fournir une migration explicite si un contrat doit réellement ch
 
 ## 3. Intégration incluse dans le plugin cible — obligatoire
 
+Pour CPPMCP 0.2.3, la dernière demande utilisateur autorise explicitement un module Editor natif
+unique inclus dans chaque plugin cible. [NativeEditorModule.md](NativeEditorModule.md) et
+Scripts/EmbedEditor.ps1 fournissent ce format préfixé ; cette demande remplace la consigne plus
+ancienne ci-dessous de ne créer aucun nouveau module. Aucun plugin SDK séparé n'est requis.
+
 Livrer un seul plugin : celui du projet. L'assistant, le MCP, les connecteurs et leurs
 ressources font partie de ce plugin, avec son .uplugin existant. Aucun plugin ou module
 SDK séparé à installer, activer ou livrer à côté. Le dossier CyUEMCPSDK est une référence

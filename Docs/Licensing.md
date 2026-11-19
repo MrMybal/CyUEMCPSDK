@@ -1,7 +1,10 @@
 # Licensing and redistribution
 
-**CPPMCP / 0.2.1:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
-plus BSD Assimp 6.0.2 and its applicable bundled dependencies for native 3D previews.
+**CPPMCP / 0.2.3:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
+including the complete SDK Chat Lab interface and CyUI DocumentIO/miniz. The custom 0.2.1 preview
+implementation and Assimp dependency have been retired.
+The optional engine-Python bridge consumes the installed Unreal API; no engine Python binaries or
+external Python distribution are added to SDK/plugin packages.
 See [native distribution notices](CPPMCPMigration.md#licensing-and-embedding). BuildNative.ps1 stages their actual
 full license texts and third-party notices in root LICENCES. The older bundle notices below are historical.
 

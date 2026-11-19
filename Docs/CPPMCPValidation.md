@@ -1,5 +1,9 @@
 # CPPMCP validation — 2026-11-18
 
+This is the historical 0.2.1 record. Current interface/capture validation is in
+[SDKWorkspaceValidation.md](SDKWorkspaceValidation.md). Its earlier live test does not validate
+the ordinary desktop launch: Codex Desktop and the npm CLI were different executable versions.
+
 Branch: `CPPMCP`. SDK/plugin: 0.2.1. Official CyMCPSDK: 0.5.6; CyUI: 1.2.0; Assimp: 6.0.2.
 Initial backup: `8d10f1a`; native-migration backup before media work: `2375cef`.
 Changes remain local; nothing was pushed or published.

@@ -1,12 +1,16 @@
-# CyUEMCPSDK 0.2.1 — CPPMCP
+# CyUEMCPSDK 0.2.3 — CPPMCP
 
-This branch uses the official **CyMCPSDK C++ runtime and native CyUI ChatPanel**.
+This branch embeds the official **CyMCPSDK C++ runtime and complete native Chat Lab interface**.
 The Python companion/runtime and CEF interface have been replaced.
+Optional editor automation uses Unreal's embedded Python through a native C++ bridge.
+Read [Unreal Python](Docs/UnrealPython.md) and [the single Editor module generator](Docs/NativeEditorModule.md).
 Read [the native migration, build and integration guide](Docs/CPPMCPMigration.md)
 for current behavior, client migration, licensing and validation.
-Actual native build/runtime results: [CPPMCP validation](Docs/CPPMCPValidation.md).
-Audio/video playback and GLB/OBJ/STL previews now use native CyUI controls.
-See [native media previews](Docs/NativePreviews.md) for controls, supported containers and limits.
+Current bridge/module validation: [Python and embedding](Docs/PythonEmbeddingValidation.md).
+Earlier native UI results: [SDK workspace validation](Docs/SDKWorkspaceValidation.md).
+Providers, Logs, Help, the Markdown composer/transcript and attachment handling come directly from the SDK sources.
+The only host control added is **Capture active Unreal editor**. See [the current workspace guide](Docs/SDKWorkspace.md)
+for the viewport/Blueprint capture flow, the manual test project, source provenance and validation limits.
 
 The 0.1.9 instructions below are historical and do not describe CPPMCP.
 

@@ -1,7 +1,7 @@
 # Compatibility and release packages
 
-**CPPMCP / 0.2.1:** use the [native build and distribution guide](CPPMCPMigration.md) and
-[current validation record](CPPMCPValidation.md). Audio/video/3D previews use native CyUI;
+**CPPMCP / 0.2.3:** use [native Editor module embedding](NativeEditorModule.md), [Unreal Python](UnrealPython.md), and the [SDK workspace integration guide](SDKWorkspace.md) and
+[current validation record](SDKWorkspaceValidation.md). The complete SDK chat UI runs inside Unreal;
 the Python/CEF installation and packaging instructions below describe the historical 0.1.9 release.
 
 CyUEMCPSDK 0.1.9 targets **Unreal Engine 4.27** and **5.0 through 5.8** on Windows x64 Editor.
