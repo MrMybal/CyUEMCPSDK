@@ -1,6 +1,6 @@
 # Licensing and redistribution
 
-**CPPMCP / 0.2.3:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
+**0.2.3:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
 including the complete SDK Chat Lab interface and CyUI DocumentIO/miniz. The custom 0.2.1 preview
 implementation and Assimp dependency have been retired.
 The optional engine-Python bridge consumes the installed Unreal API; no engine Python binaries or

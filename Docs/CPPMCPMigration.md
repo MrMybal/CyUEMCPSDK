@@ -1,12 +1,13 @@
 # CPPMCP — native SDK and CyUI migration
 
-Branch `CPPMCP`, 2026-11-18. Backup commit: `8d10f1a` (base `1532c9d`).
+Migration from `CPPMCP`, now integrated into `main` for CyUEMCPSDK 0.2.3. The migration began on
+2026-11-18 from base commit `1532c9d`, with backup commit `8d10f1a`.
 The full upstream Chat Lab App is compiled directly as described in [SDKWorkspace.md](SDKWorkspace.md).
 [SDK070.md](SDK070.md) documents the current SDK pin, CLI and MCP compatibility.
 The remaining business registry, C ABI and task ownership architecture below still applies.
 The user explicitly requested replacing the previous SDK/runtime and interface with the official
 CyMCPSDK C++ implementation and its existing native CyUI chat interface. This supersedes the
-0.1.x Python/CEF architecture described by the older guides on this branch.
+0.1.x Python/CEF architecture described by the historical guides.
 
 ## Build and distribution
 
