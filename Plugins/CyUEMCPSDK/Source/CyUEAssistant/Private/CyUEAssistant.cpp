@@ -23,12 +23,34 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Layout/WidgetPath.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "BlueprintEditorModule.h"
+#include "Engine/Blueprint.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "GameFramework/Actor.h"
+#include "Interfaces/IMainFrameModule.h"
+#include "Kismet2/KismetEditorUtilities.h"
+#include "LevelEditor.h"
+#include "Framework/Docking/TabManager.h"
+#include "Widgets/Docking/SDockTab.h"
+#include "Toolkits/IToolkitHost.h"
+#endif
 #if ENGINE_MAJOR_VERSION >= 5
 using FCyUIVector = FVector2f;
 #else
 using FCyUIVector = FVector2D;
 #endif
 namespace {
+TArray<TWeakPtr<SWindow>> AssistantWindows;
+TWeakPtr<SWindow> LastEditorWindow;
+void ObserveEditorWindow(const TSharedPtr<SWindow>& Window) {
+    if (!Window || Window->GetType() != EWindowType::Normal) return;
+    if (Window->GetTag() == FName(TEXT("MCP.NativeAssistantWindow"))) return;
+    AssistantWindows.RemoveAll([](const TWeakPtr<SWindow>& W) { return !W.IsValid(); });
+    for (const auto& Weak : AssistantWindows) if (Weak.Pin() == Window) return;
+    LastEditorWindow = Window;
+}
 struct FCyTexture {
     UTexture2D* Texture = nullptr;
     FSlateBrush Brush;
@@ -61,17 +83,24 @@ class SCyNativeAssistant : public SLeafWidget
         auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("type"), TEXT("key")); O->SetStringField(TEXT("key"), Event.GetKey().ToString()); O->SetBoolField(TEXT("down"), Down);
         O->SetBoolField(TEXT("ctrl"), Event.IsControlDown()); O->SetBoolField(TEXT("shift"), Event.IsShiftDown()); O->SetBoolField(TEXT("alt"), Event.IsAltDown()); O->SetBoolField(TEXT("super"), Event.IsCommandDown()); Input(O);
     }
-    void CaptureViewport() {
-        if (!GCurrentLevelEditingViewportClient || !GCurrentLevelEditingViewportClient->Viewport) return;
-        auto* Viewport = GCurrentLevelEditingViewportClient->Viewport; TArray<FColor> Pixels;
-        if (!Viewport->ReadPixels(Pixels)) return;
-        const FIntPoint Size = Viewport->GetSizeXY(); TArray<uint8> PNG;
+    void CaptureEditor() {
+        auto Window = LastEditorWindow.Pin();
+        if (!Window) {
+            auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("capture_error")); O->SetStringField(TEXT("message"), TEXT("Activate an Unreal editor window before taking a capture.")); Command(O); return;
+        }
+        TArray<FColor> Pixels; FIntVector Size;
+        if (!FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size) || Size.X <= 0 || Size.Y <= 0) {
+            auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("capture_error")); O->SetStringField(TEXT("message"), TEXT("Unreal could not capture the selected editor window.")); Command(O); return;
+        }
+        TArray<uint8> PNG;
         FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG);
         auto Stage = CyUEJson::Parse(Command(FString(TEXT("{\"action\":\"capture_directory\"}"))));
         FString Folder; if (!Stage || !Stage->TryGetStringField(TEXT("path"), Folder)) return;
         IFileManager::Get().MakeDirectory(*Folder, true);
         FString Path = Folder / (FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".png"));
         if (FFileHelper::SaveArrayToFile(PNG, *Path)) {
+            auto Info = MakeShared<FJsonObject>(); Info->SetStringField(TEXT("action"), TEXT("capture_info")); Info->SetStringField(TEXT("title"), Window->GetTitle().ToString());
+            Info->SetStringField(TEXT("path"), Path); Info->SetNumberField(TEXT("width"), Size.X); Info->SetNumberField(TEXT("height"), Size.Y); Command(Info);
             auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("attach")); O->SetBoolField(TEXT("temporary"), true); O->SetArrayField(TEXT("files"), {MakeShared<FJsonValueString>(Path)}); Command(O);
         }
     }
@@ -122,7 +151,9 @@ public:
         Context = Args._Context; Resolver = Args._Resolver;
         if (!FCyUEBridgeModule::Get().Start()) return;
         Runtime = FCyUEBridgeModule::Get().GetRuntime();
-        char* Error = nullptr; View = Runtime->CreateView(Runtime->Service, "{}", &Error);
+        auto Initial = MakeShared<FJsonObject>(); Initial->SetBoolField(TEXT("automatic"), Context.AutomaticConnection);
+        FTCHARToUTF8 InitialJSON(*CyUEJson::Stringify(Initial));
+        char* Error = nullptr; View = Runtime->CreateView(Runtime->Service, InitialJSON.Get(), &Error);
         if (Error) { UE_LOG(LogTemp, Error, TEXT("CyUI: %s"), UTF8_TO_TCHAR(Error)); Runtime->Free(Error); }
         SetCanTick(true);
     }
@@ -133,6 +164,7 @@ public:
     bool SupportsKeyboardFocus() const override { return true; }
     void Tick(const FGeometry& Geometry, const double, const float Delta) override {
         if (!View || Runtime->bStopping.Load()) return;
+        ObserveEditorWindow(FSlateApplication::Get().GetActiveTopLevelWindow());
         const auto C = Resolver ? Resolver() : Context;
         auto Data = MakeShared<FJsonObject>(); Data->SetStringField(TEXT("id"), C.Id); Data->SetStringField(TEXT("label"), C.Label); Data->SetStringField(TEXT("plugin"), C.Plugin); Data->SetStringField(TEXT("asset"), C.Asset); Data->SetStringField(TEXT("file"), C.File);
         const FString Serialized = CyUEJson::Stringify(Data);
@@ -141,7 +173,7 @@ public:
         auto Events = CyUEJson::Parse(Command(FString(TEXT("{\"action\":\"events\"}")))); const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
         if (Events && Events->TryGetArrayField(TEXT("events"), Items)) for (auto Event : *Items) {
             auto O = Event->AsObject(); FString Action; if (!O || !O->TryGetStringField(TEXT("action"), Action)) continue;
-            if (Action == TEXT("captureViewport")) CaptureViewport();
+            if (Action == TEXT("captureEditor")) CaptureEditor();
             if (Action == TEXT("openLink")) { FString URL; if (O->TryGetStringField(TEXT("url"), URL) && (URL.StartsWith(TEXT("https://")) || URL.StartsWith(TEXT("http://")))) FPlatformProcess::LaunchURL(*URL, nullptr, nullptr); }
         }
         // Host registry changes are reconciled without a second server or spawner.
@@ -188,6 +220,22 @@ public:
     }
 #if WITH_DEV_AUTOMATION_TESTS
     int32 GeometryCount() const { return Draws.Num(); }
+    bool HoverCapture() {
+        FSlateApplication::Get().SetKeyboardFocus(SharedThis(this), EFocusCause::Mouse);
+        auto Bounds = CyUEJson::Parse(Command(FString(TEXT("{\"action\":\"capture_control\"}"))));
+        if (!Bounds || !Bounds->HasField(TEXT("x"))) return false;
+        const FVector2D Point(Bounds->GetNumberField(TEXT("x")) + Bounds->GetNumberField(TEXT("width")) / 2,
+                             Bounds->GetNumberField(TEXT("y")) + Bounds->GetNumberField(TEXT("height")) / 2);
+        FSlateApplication::Get().SetCursorPos(GetCachedGeometry().LocalToAbsolute(Point));
+        auto Move = MakeShared<FJsonObject>(); Move->SetStringField(TEXT("type"), TEXT("mouse"));
+        Move->SetNumberField(TEXT("x"), Bounds->GetNumberField(TEXT("x")) + Bounds->GetNumberField(TEXT("width")) / 2);
+        Move->SetNumberField(TEXT("y"), Bounds->GetNumberField(TEXT("y")) + Bounds->GetNumberField(TEXT("height")) / 2); Input(Move); return true;
+    }
+    bool ClickCapture(bool Down) {
+        if (Down && !HoverCapture()) return false;
+        auto Click = MakeShared<FJsonObject>(); Click->SetStringField(TEXT("type"), TEXT("button"));
+        Click->SetNumberField(TEXT("button"), 0); Click->SetBoolField(TEXT("down"), Down); Input(Click); return true;
+    }
     void Enter(bool Down = true) { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("type"), TEXT("key")); O->SetStringField(TEXT("key"), TEXT("Enter")); O->SetBoolField(TEXT("down"), Down); Input(O); }
 #endif
 };
@@ -195,13 +243,24 @@ public:
 class FCyUEAssistantModule : public ICyUEAssistantModule
 {
     TArray<TWeakPtr<SWindow>> Windows;
+    FDelegateHandle FocusHandle;
 public:
+    void StartupModule() override {
+        if (!IsRunningCommandlet() && FSlateApplication::IsInitialized()) {
+            ObserveEditorWindow(FSlateApplication::Get().GetActiveTopLevelWindow());
+            FocusHandle = FSlateApplication::Get().OnFocusChanging().AddLambda([](const FFocusEvent&, const FWeakWidgetPath&, const TSharedPtr<SWidget>&, const FWidgetPath& NewPath, const TSharedPtr<SWidget>&) {
+                if (NewPath.IsValid()) ObserveEditorWindow(NewPath.GetWindow());
+            });
+        }
+    }
     TSharedRef<SWidget> CreateAssistant(const FCyAssistantContext& C, TFunction<FCyAssistantContext()> Resolver = {}) override { return SNew(SCyNativeAssistant).Context(C).Resolver(Resolver); }
     void OpenAssistant(const FCyAssistantContext& C, TFunction<FCyAssistantContext()> Resolver = {}) override {
+        ObserveEditorWindow(FSlateApplication::Get().GetActiveTopLevelWindow());
         auto Window = SNew(SWindow).Title(FText::FromString(C.Label.IsEmpty() ? TEXT("Assistant") : C.Label)).ClientSize(FVector2D(920, 680))[CreateAssistant(C, Resolver)];
-        Windows.Add(Window); FSlateApplication::Get().AddWindow(Window);
+        Window->SetTag(FName(TEXT("MCP.NativeAssistantWindow")));
+        Windows.Add(Window); AssistantWindows.Add(Window); FSlateApplication::Get().AddWindow(Window);
     }
-    void ShutdownModule() override { for (auto Weak : Windows) if (auto W = Weak.Pin()) W->RequestDestroyWindow(); Windows.Reset(); }
+    void ShutdownModule() override { if (FSlateApplication::IsInitialized()) FSlateApplication::Get().OnFocusChanging().Remove(FocusHandle); for (auto Weak : Windows) if (auto W = Weak.Pin()) W->RequestDestroyWindow(); Windows.Reset(); AssistantWindows.Reset(); LastEditorWindow.Reset(); }
 };
 IMPLEMENT_MODULE(FCyUEAssistantModule, CyUEAssistant)
 #if WITH_DEV_AUTOMATION_TESTS
@@ -242,83 +301,14 @@ public:
 void BeginNativeTest(FAutomationTestBase* Test, bool Live) {
     FCyAssistantContext A; A.Id = TEXT("test:A"); A.Label = TEXT("CyUI native assistant A");
     FCyAssistantContext B; B.Id = TEXT("test:B"); B.Label = TEXT("CyUI native assistant B");
+    A.AutomaticConnection = B.AutomaticConnection = Live;
     TestA = SNew(SCyNativeAssistant).Context(A); TestB = SNew(SCyNativeAssistant).Context(B);
     WindowA = SNew(SWindow).Title(FText::FromString(A.Label)).ClientSize(FVector2D(920, 680))[TestA.ToSharedRef()];
     WindowB = SNew(SWindow).Title(FText::FromString(B.Label)).ClientSize(FVector2D(920, 680))[TestB.ToSharedRef()];
+    WindowA->SetTag(FName(TEXT("MCP.NativeAssistantWindow"))); WindowB->SetTag(FName(TEXT("MCP.NativeAssistantWindow")));
+    AssistantWindows.Add(WindowA); AssistantWindows.Add(WindowB);
     FSlateApplication::Get().AddWindow(WindowA.ToSharedRef()); FSlateApplication::Get().AddWindow(WindowB.ToSharedRef());
     Test->AddCommand(new FCyUIWait(Test, Live));
 }
-void MediaScreenshot(FAutomationTestBase* Test, const TSharedPtr<SWindow>& Window, const TCHAR* Name) {
-    TArray<FColor> Pixels; FIntVector Size;
-    const bool Captured = FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size);
-    Test->TestTrue(TEXT("Native preview screenshot captured"), Captured);
-    if (Captured) { TArray<uint8> PNG; FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG); Test->TestTrue(TEXT("Preview screenshot saved"), FFileHelper::SaveArrayToFile(PNG, *(FPaths::ProjectSavedDir() / Name))); }
-}
-class FCyMediaWait : public IAutomationLatentCommand {
-    FAutomationTestBase* Test; FString Directory; int Stage = 0; double Started, Changed; double MeshFrame = 0, VideoFrame = 0;
-    void Open(const TSharedPtr<SCyNativeAssistant>& Widget, const TCHAR* File) { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("preview_file")); O->SetStringField(TEXT("path"), Directory / File); Widget->Command(O); }
-    void Next() { ++Stage; Changed = FPlatformTime::Seconds(); }
-    bool Finish() {
-        if (WindowA) WindowA->RequestDestroyWindow(); TestA.Reset(); WindowA.Reset();
-        if (WindowB) WindowB->RequestDestroyWindow(); TestB.Reset(); WindowB.Reset(); return true;
-    }
-public:
-    FCyMediaWait(FAutomationTestBase* In, FString Path) : Test(In), Directory(MoveTemp(Path)), Started(FPlatformTime::Seconds()), Changed(Started) {}
-    bool Update() override {
-        if (FPlatformTime::Seconds() - Started > 45) { Test->AddError(FString::Printf(TEXT("Native media stage %d timed out"), Stage)); return Finish(); }
-        auto A = CyUEJson::Parse(TestA->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
-        auto B = CyUEJson::Parse(TestB->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
-        for (auto State : {A, B}) { FString Error; if (State && State->TryGetStringField(TEXT("error"), Error) && !Error.IsEmpty()) { Test->AddError(TEXT("Native media error: ") + Error); return Finish(); } }
-        auto Ready = [](const TSharedPtr<FJsonObject>& State) { bool Value = false; return State && State->TryGetBoolField(TEXT("ready"), Value) && Value; };
-        const double Elapsed = FPlatformTime::Seconds() - Changed;
-        if (Stage == 0 && TestA->GeometryCount() && TestB->GeometryCount()) { Open(TestA, TEXT("tone.wav")); Open(TestB, TEXT("cube.glb")); Next(); }
-        else if (Stage == 1 && Ready(A) && Ready(B) && B->GetNumberField(TEXT("frame")) > 0 && Elapsed > .3) {
-            Test->TestTrue(TEXT("WAV duration decoded"), A->GetNumberField(TEXT("duration")) > 1.9);
-            Test->TestEqual(TEXT("Textured GLB triangles"), B->GetNumberField(TEXT("triangles")), 12.);
-            MediaScreenshot(Test, WindowB, TEXT("CyUI-3D.png")); MeshFrame = B->GetNumberField(TEXT("frame"));
-            TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"mute\":true,\"volume\":0.25,\"play\":true}")));
-            TestB->Command(FString(TEXT("{\"action\":\"preview_control\",\"yaw\":1.5,\"distance\":2.2,\"light\":1}"))); Next();
-        } else if (Stage == 2 && Elapsed > .4) {
-            Test->TestTrue(TEXT("Native WAV clock advances"), A->GetNumberField(TEXT("position")) > .05);
-            Test->TestTrue(TEXT("Native volume applied"), FMath::Abs(A->GetNumberField(TEXT("volume")) - .25) < .02);
-            Test->TestTrue(TEXT("Mesh orbit and lighting render new frame"), B->GetNumberField(TEXT("frame")) > MeshFrame);
-            MediaScreenshot(Test, WindowA, TEXT("CyUI-Audio.png")); MediaScreenshot(Test, WindowB, TEXT("CyUI-3D-Orbit.png"));
-            TestA->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); Open(TestA, TEXT("motion.mp4")); Next();
-        } else if (Stage == 3 && Ready(A) && A->GetNumberField(TEXT("frame")) > 0 && Elapsed > .3) {
-            Test->TestEqual(TEXT("Native MP4 frame width"), A->GetNumberField(TEXT("width")), 320.);
-            Test->TestTrue(TEXT("Native MP4 duration"), A->GetNumberField(TEXT("duration")) > 2.9);
-            VideoFrame = A->GetNumberField(TEXT("frame")); TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"mute\":true,\"play\":true}"))); Next();
-        } else if (Stage == 4 && Elapsed > .5) {
-            Test->TestTrue(TEXT("MP4 clock and GPU texture advance in Slate"), A->GetNumberField(TEXT("position")) > .1 && A->GetNumberField(TEXT("frame")) > VideoFrame);
-            MediaScreenshot(Test, WindowA, TEXT("CyUI-Video.png"));
-            TestA->Command(FString(TEXT("{\"action\":\"preview_control\",\"play\":false,\"seek\":1.5}"))); Next();
-        } else if (Stage == 5 && Elapsed > .35) {
-            Test->TestTrue(TEXT("Video pause/seek applied"), !A->GetBoolField(TEXT("playing")) && FMath::Abs(A->GetNumberField(TEXT("position")) - 1.5) < .15);
-            TestA->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); Open(TestA, TEXT("checker.png")); Next();
-        } else if (Stage == 6 && Ready(A) && A->GetNumberField(TEXT("frame")) > 0 && Elapsed > .2) {
-            Test->TestEqual(TEXT("Existing native image preview preserved"), A->GetStringField(TEXT("kind")), FString(TEXT("image")));
-            WindowA->RequestDestroyWindow(); TestA.Reset(); WindowA.Reset();
-            Test->TestTrue(TEXT("Closing media host preserves independent model view"), Ready(B));
-            TestB->Command(FString(TEXT("{\"action\":\"preview_close\"}"))); auto Closed = CyUEJson::Parse(TestB->Command(FString(TEXT("{\"action\":\"preview_state\"}"))));
-            Test->TestTrue(TEXT("Closing preview releases active session"), Closed && !Closed->GetBoolField(TEXT("active"))); return Finish();
-        }
-        return false;
-    }
-};
-}
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeCyUI, "CyUEMCP.Assistant.NativeCyUI", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FCyNativeCyUI::RunTest(const FString&) { BeginNativeTest(this, false); return true; }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeLive, "CyUEMCP.Assistant.LiveConversation", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FCyNativeLive::RunTest(const FString&) { BeginNativeTest(this, true); return true; }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyNativeMedia, "CyUEMCP.Assistant.MediaPreviews", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FCyNativeMedia::RunTest(const FString&) {
-    FString Directory; if (!FParse::Value(FCommandLine::Get(), TEXT("CyMediaFixtureDir="), Directory) || !IFileManager::Get().FileExists(*(Directory / TEXT("motion.mp4")))) { AddError(TEXT("Generate native fixtures and pass -CyMediaFixtureDir=<directory>")); return false; }
-    FCyAssistantContext A; A.Id = TEXT("media:A"); A.Label = TEXT("CyUI native media");
-    FCyAssistantContext B; B.Id = TEXT("media:B"); B.Label = TEXT("CyUI native 3D");
-    TestA = SNew(SCyNativeAssistant).Context(A); TestB = SNew(SCyNativeAssistant).Context(B);
-    WindowA = SNew(SWindow).Title(FText::FromString(A.Label)).ClientSize(FVector2D(920, 680))[TestA.ToSharedRef()];
-    WindowB = SNew(SWindow).Title(FText::FromString(B.Label)).ClientSize(FVector2D(920, 680))[TestB.ToSharedRef()];
-    FSlateApplication::Get().AddWindow(WindowA.ToSharedRef()); FSlateApplication::Get().AddWindow(WindowB.ToSharedRef());
-    AddCommand(new FCyMediaWait(this, Directory)); return true;
-}
+#include "CyUEAssistantWorkspaceTests.inl"
 #endif

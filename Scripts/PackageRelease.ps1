@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string[]]$Versions,[string]$Output=(Join-Path $PSScriptRoot '../dist/CPPMCP'))
+param([Parameter(Mandatory)][string[]]$Versions,[string]$Output=(Join-Path $PSScriptRoot '../dist/CPPMCP'),[string]$BuildRoot=(Join-Path $PSScriptRoot '../Builds'))
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
 $Names=@('CyUEMCPSDK','CyUEMCP')
@@ -10,7 +10,7 @@ foreach($Version in $Versions){
  $Inventory=[ordered]@{}
  foreach($Name in $Names){
   $Source=Join-Path "$Root/Plugins" $Name
-  $Built=Join-Path "$Root/Builds/UE$Version/Plugins" $Name
+  $Built=Join-Path "$BuildRoot/UE$Version/Plugins" $Name
   $Target=Join-Path $Stage $Name
   $Descriptor=Get-Content -LiteralPath "$Source/$Name.uplugin" -Raw | ConvertFrom-Json
   $BuildDescriptor=Get-Content -LiteralPath "$Built/$Name.uplugin" -Raw | ConvertFrom-Json
@@ -33,7 +33,7 @@ foreach($Version in $Versions){
  foreach($Required in @('CyUEModel.dll','CyUEMCPRelay.exe')){
   $Binary=Join-Path $Stage "CyUEMCPSDK/Resources/Native/Win64/$Required"
   if(!(Test-Path -LiteralPath $Binary)){throw "Missing native runtime: $Required"}
-  $BuiltBinary=Join-Path $Root "Builds/UE$Version/Plugins/CyUEMCPSDK/Resources/Native/Win64/$Required"
+  $BuiltBinary=Join-Path $BuildRoot "UE$Version/Plugins/CyUEMCPSDK/Resources/Native/Win64/$Required"
   if((Get-FileHash -LiteralPath $Binary).Hash -ne (Get-FileHash -LiteralPath $BuiltBinary).Hash){throw "Runtime does not match UE $Version validation"}
  }
  foreach($File in Get-ChildItem -LiteralPath $Stage -File -Recurse){

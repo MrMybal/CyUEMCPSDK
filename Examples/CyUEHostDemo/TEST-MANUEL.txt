@@ -1,0 +1,16 @@
+CyMCPSDK Assistant - Unreal demo
+
+Double-cliquer Lancer-Demo.cmd dans Builds/UE5.3.
+L'interface est celle du Chat Lab du SDK : le bouton engrenage du tchat
+ouvre Providers, Logs et Help. Window > CyUI Assistant Demo la rouvre.
+
+Pour tester sans compte : Providers > Demo / Markdown (no AI) > Connect / New chat.
+Pour tester un fournisseur reel : Providers, Detection, choix du modele et connexion.
+Le modele par defaut depend du CLI et du compte effectivement utilises.
+
+Capture : activer le viewport, un Blueprint ou un autre editeur Unreal, revenir
+dans le tchat, cliquer l'icone d'image en bas a droite. L'image est jointe au
+brouillon ; elle n'est envoyee qu'avec votre prochain message explicite.
+
+Le projet et ses configurations/donnees privees sont locaux dans Builds.
+Scripts/Build.ps1 regenere les sources de cet exemple et le lanceur.

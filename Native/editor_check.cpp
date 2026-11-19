@@ -9,7 +9,9 @@ Json checked(McpClient& client, const std::string& name, const Json& params) {
 }
 int main(int argc, char** argv) {
     try {
-        if (argc != 3 && argc != 4) throw Error("Usage", "CyUEEditorCheck <connection.json> <report.json> [relay.exe]");
+        if (argc < 3 || argc > 5) throw Error("Usage", "CyUEEditorCheck <connection.json> <report.json> [relay.exe] [--python]");
+        std::string relay_path; bool python = false;
+        for (int n = 3; n < argc; ++n) { if (std::string(argv[n]) == "--python") python = true; else relay_path = argv[n]; }
         std::ifstream file(std::filesystem::u8path(argv[1]), std::ios::binary);
         auto info = parse_json(std::string(std::istreambuf_iterator<char>(file), {}));
         McpClient client(info.at("url"), info.at("token")); client.connect();
@@ -23,8 +25,16 @@ int main(int argc, char** argv) {
         checked(client, "ue_task_finish", {{"taskId", id}});
         if (std::filesystem::exists(std::filesystem::u8path(generated)) || !std::filesystem::exists(std::filesystem::u8path(exported))) throw Error("CheckFailed", "Task cleanup/export lifetime failed");
         Json report{{"engine", context.at("engineVersion")}, {"nativeMcp", true}, {"schemaRejection", true}, {"mutationRefusal", true}, {"taskExportAndCleanup", true}};
-        if (argc == 4) {
-            ProcessOptions process; process.executable = std::filesystem::u8path(argv[3]); process.arguments = {"--editor", argv[1]};
+        if (python) {
+            const auto status = checked(client, "ue_python_status", Json::object());
+            if (!status.value("available", false) || status.value("externalRuntime", true)) throw Error("CheckFailed", "Unreal embedded Python unavailable");
+            const auto task = checked(client, "ue_task_begin", Json::object()).at("taskId");
+            const auto result = checked(client, "ue_python_execute", {{"taskId", task}, {"code", "import json\nprint('CYUE_PYTHON_MCP_OK')\nresult = {'answer': 42, 'engine': unreal.SystemLibrary.get_engine_version(), 'tools': json.loads(unreal.CyUEEditorTools.list_tools())['tools']}" }});
+            if (result.at("result").at("answer") != 42 || result.at("result").at("engine") != context.at("engineVersion")) throw Error("CheckFailed", "Python MCP response mismatch");
+            checked(client, "ue_task_finish", {{"taskId", task}}); report["embeddedPythonOverMcp"] = true;
+        }
+        if (!relay_path.empty()) {
+            ProcessOptions process; process.executable = std::filesystem::u8path(relay_path); process.arguments = {"--editor", argv[1]};
             McpClient relay(process); relay.connect();
             if (checked(relay, "ue_get_context", Json::object()).at("engineVersion") != context.at("engineVersion")) throw Error("CheckFailed", "Native stdio relay returned the wrong editor");
             report["nativeStdioRelay"] = true;

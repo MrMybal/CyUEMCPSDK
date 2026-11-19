@@ -1,6 +1,9 @@
 # CyUEMCPSDK architecture
 
-**CPPMCP / 0.2.0:** the current native architecture is documented in [CPPMCPMigration.md](CPPMCPMigration.md).
+**CPPMCP / 0.2.3:** [NativeEditorModule.md](NativeEditorModule.md) describes single-module embedding and
+[UnrealPython.md](UnrealPython.md) describes the optional engine Python bridge.
+The current UI architecture is documented in [SDKWorkspace.md](SDKWorkspace.md);
+the underlying native MCP architecture is documented in [CPPMCPMigration.md](CPPMCPMigration.md).
 The 0.1.x Python/CEF design below is retained as historical reference.
 
 Native version 0.1.9. Source targets: Unreal Engine 4.27 and 5.0–5.8.

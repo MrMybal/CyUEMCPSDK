@@ -1,13 +1,14 @@
 {
   "FileVersion": 3,
-  "Version": 21,
-  "VersionName": "0.2.1",
+  "Version": 23,
+  "VersionName": "0.2.3",
   "FriendlyName": "Cy Unreal MCP SDK",
-  "Description": "Native CyMCPSDK operations, MCP and CyUI assistant. No Python or browser runtime.",
+  "Description": "Native CyMCPSDK/CyUI with an optional Unreal embedded Python bridge. No external Python or browser runtime.",
   "Category": "Cyberalien",
   "CreatedBy": "Cyberalien",
   "CanContainContent": false,
   "Installed": false,
+  "Plugins": [{"Name":"PythonScriptPlugin","Enabled":true,"Optional":true}],
   "Modules": [
     {
       "Name": "CyUEMCPCore",

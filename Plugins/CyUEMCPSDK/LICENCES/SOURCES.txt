@@ -1,5 +1,8 @@
 SDK source repositories
 
+Current CPPMCP / 0.2.2 components and source references: SOURCES-Native.txt.
+The CyToolsCore references below are historical; that component is not included in this native build.
+
 CyUEMCPSDK
 Repository: https://github.com/MrMybal/CyUEMCPSDK
 License: MIT; see CyUEMCPSDK-MIT.txt

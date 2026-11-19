@@ -1,4 +1,6 @@
 #pragma once
+#ifndef CY_UNREAL_NATIVE_ABI_V1_INCLUDED
+#define CY_UNREAL_NATIVE_ABI_V1_INCLUDED
 /* Versioned C boundary: no STL, Unreal, ImGui, allocator or exception ABI crosses DLLs. */
 #include <stdint.h>
 #ifdef CYUE_NATIVE_BUILD
@@ -40,3 +42,4 @@ CYUE_NATIVE_API void cyue_view_frame(void*, float width, float height, float dt,
 #ifdef __cplusplus
 }
 #endif
+#endif // CY_UNREAL_NATIVE_ABI_V1_INCLUDED

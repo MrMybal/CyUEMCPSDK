@@ -1,4 +1,5 @@
 #include "CyUEBridge.h"
+#include "CyUEPython.h"
 #include "Async/Async.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/FileManager.h"
@@ -127,8 +128,9 @@ FString FCyNativeRuntime::CallView(void* View, const FString& JSON) { FTCHARToUT
 void FCyNativeRuntime::RefreshOperations() { auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("operations")); O->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe()); const FString JSON = CyUEJson::Stringify(O); if (JSON != LastOperations) { Call(JSON); LastOperations = JSON; } }
 bool FCyUEBridgeModule::Start() {
     check(IsInGameThread()); if (Runtime) return true;
+    CyUEPython::Unregister(); CyUEPython::Register();
     auto Candidate = MakeShared<FCyNativeRuntime, ESPMode::ThreadSafe>(); FString Error;
-    if (!Candidate->Start(Error)) { UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error); return false; }
+    if (!Candidate->Start(Error)) { CyUEPython::Unregister(); UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error); return false; }
     Runtime = Candidate; return true;
 }
-void FCyUEBridgeModule::Stop() { if (Runtime) { Runtime->BeginStop(); Runtime.Reset(); } }
+void FCyUEBridgeModule::Stop() { if (Runtime) { Runtime->BeginStop(); Runtime.Reset(); } CyUEPython::Unregister(); }

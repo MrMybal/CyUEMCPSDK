@@ -1,8 +1,8 @@
 Native CPPMCP components
 
-CyUEMCPSDK 0.2.1 (MIT), Copyright (c) 2026 Cyberalien
+CyUEMCPSDK 0.2.3 (MIT), Copyright (c) 2026 Cyberalien
 https://github.com/MrMybal/CyUEMCPSDK
-See Docs/CPPMCPMigration.md in this source distribution.
+See Docs/SDKWorkspace.md in this source distribution.
 
 CyMCPSDK 0.5.6 (MIT)
 https://github.com/MrMybal/CyMCPSDK
@@ -15,12 +15,13 @@ https://github.com/MrMybal/CyUI/blob/main/docs/AI_GUIDE.md
 Keep the full component license texts and applicable third-party notices in this directory.
 These notices do not replace or relicense the host plugin's own code/license.
 
-Assimp 6.0.2 (BSD-3-Clause), static OBJ/STL/glTF importers only
-https://github.com/assimp/assimp/tree/v6.0.2
-Official release source SHA-256:
-d1822d9a19c9205d6e8bc533bf897174ddb360ce504680f294170cc1d6319751
-Assimp-*.txt contains the original upstream licenses and applicable bundled notices.
-No Cy3DView application code is copied or linked.
+The complete Chat Lab App and its workspace/attachment/clipboard sources are
+compiled directly from the official SDK checkout, revision
+0545a80afa7bca5b9a20997d868fbf72c1a19840. Resources/Native/Versions.json records
+the source hashes consumed by each actual build. No SDK checkout files are patched.
 
-Windows Media Foundation, Direct3D 11 and WIC use the installed Windows components.
-No codec binaries, Python runtime, browser engine or external renderer are distributed.
+CyUI DocumentIO uses the original miniz dependency; see Miniz.txt.
+https://github.com/richgel999/miniz
+Direct3D 11 and WIC use installed Windows components.
+The custom 0.2.1 Assimp/Media Foundation preview implementation has been retired;
+its historical notices remain in the 0.2.1 Git/release artifacts.

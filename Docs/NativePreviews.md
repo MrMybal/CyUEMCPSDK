@@ -1,5 +1,9 @@
 # Native CyUI previews — 0.2.1
 
+Historical 0.2.1 implementation, retained in Git at `88a2ebb`. Version 0.2.2 follows the user's
+request to embed the complete SDK interface unchanged and add only the Unreal capture control.
+Its custom preview UI/backends have been retired. See [SDKWorkspace.md](SDKWorkspace.md) for current behavior.
+
 Audio, video and 3D previews run inside the existing assistant's CyUI popup. They use no Python,
 CEF, JavaScript, external browser or separate application. Image/text previews and saving attachments
 remain available. Opening a preview does not autoplay or generate a provider request.
