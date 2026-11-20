@@ -1,6 +1,7 @@
 param([string[]]$Versions=@('5.3'),[Parameter(Mandatory=$true)][string]$EngineRoot,[switch]$SkipNative,[string]$BuildRoot,[switch]$DisableNiagara,[switch]$EnableNiagara,[switch]$KeepIntermediates)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/PluginResources.ps1"
 if(!$BuildRoot){$BuildRoot=Join-Path $Root 'Builds/UE5.3'}
 if($DisableNiagara -and $EnableNiagara){throw 'Choose only one Niagara override.'}
 foreach($Version in $Versions){
@@ -27,11 +28,15 @@ foreach($Version in $Versions){ try {
   $PluginTarget=Join-Path "$Build\Plugins" $PluginName
   New-Item -ItemType Directory -Force $PluginTarget | Out-Null
   Copy-Item -LiteralPath "$Root\Plugins\$PluginName\$PluginName.uplugin" -Destination $PluginTarget -Force
-  foreach($Folder in @('Source','Resources','Config','Content','LICENCES')) {
+  foreach($Folder in @('Source','Config','Content','LICENCES')) {
    $PluginSource=Join-Path "$Root\Plugins\$PluginName" $Folder
    if(Test-Path -LiteralPath $PluginSource) { Copy-Item -LiteralPath $PluginSource -Destination $PluginTarget -Recurse -Force }
   }
+  $Resources="$Root/Plugins/$PluginName/Resources"
+  if(Test-Path -LiteralPath $Resources){Copy-PluginResources $Resources "$PluginTarget/Resources"}
  }
+ $LegacyRelay=Join-Path $Build 'Plugins/CyUEMCPSDK/Resources/Native/Win64/CyUEMCPRelay.exe'
+ if(Test-Path -LiteralPath $LegacyRelay -PathType Leaf){Remove-Item -LiteralPath $LegacyRelay -Force}
  New-Item -ItemType Directory -Force "$Build/Source/CyUEHostDemo" | Out-Null
  Copy-Item -Path "$Root/Examples/CyUEHostDemo/*.cs","$Root/Examples/CyUEHostDemo/*.cpp" -Destination "$Build/Source/CyUEHostDemo" -Force
  Copy-Item -LiteralPath "$Root/Examples/CyUEHostDemo/TEST-MANUEL.txt" -Destination $Build -Force
@@ -51,10 +56,8 @@ foreach($Version in $Versions){ try {
  if($LASTEXITCODE){throw "UE $Version build failed"}
  $Native=Join-Path $Build 'Plugins/CyUEMCPSDK/Resources/Native'
  $NativePin=Get-Content -LiteralPath "$Native/Versions.json" -Raw | ConvertFrom-Json
- $NativeHashes=[ordered]@{}
- foreach($File in @('CyUEModel.dll','CyUEMCPRelay.exe')){
-  $NativeHashes[$File]=(Get-FileHash -LiteralPath "$Native/Win64/$File").Hash.ToLowerInvariant()
- }
+ $Model=Join-Path $Build 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll'
+ $NativeHashes=[ordered]@{'CyUEModel.dll'=(Get-FileHash -LiteralPath $Model).Hash.ToLowerInvariant()}
  [ordered]@{engine=$Version;engineBuild=(Get-Content -LiteralPath "$EngineRoot/UE_$Version/Engine/Build/Build.version" -Raw | ConvertFrom-Json);sdk_commit=$NativePin.sdk_commit;native_files=$NativeHashes;completedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$Build/BuildValidation.json" -Encoding utf8
  } finally {
   if(!$KeepIntermediates -and (Test-Path -LiteralPath "$Build/CyUEHost.uproject")){ & "$PSScriptRoot/CleanBuild.ps1" -ProjectPath "$Build/CyUEHost.uproject" }

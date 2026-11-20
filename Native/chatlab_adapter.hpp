@@ -99,8 +99,6 @@ public:
 namespace chat_example {
 class UnrealCommands {
     std::shared_ptr<cyue::WorkspaceBinding> host_ = cyue::constructing_workspace;
-    bool show_connection_ = false;
-    std::string empty_;
 public:
     void allow_changes(bool value) { host_->service.writes = value; }
     bool changes_allowed() const { return host_->service.writes; }
@@ -114,9 +112,12 @@ public:
         throw cymcp::Error("InvalidOptions", "Standalone workspace search is unavailable in the Unreal integration");
     }
     cymcp::Json snapshot() const { std::lock_guard lock(host_->service.mutex); return {{"value", static_cast<int>(host_->service.descriptors.size())}}; }
-    void start() { show_connection_ = true; }
-    void stop() { show_connection_ = false; }
-    const std::string& endpoint() const { return show_connection_ ? host_->service.url : empty_; }
-    const std::string& token() const { return host_->service.token; }
+    void configure_mcp_access(cymcp::LocalAccessSettings selected, int) { host_->service.configure_mcp_access(selected); }
+    cymcp::LocalAccessSettings mcp_access() const { return host_->service.access.load(); }
+    int mcp_port() const { return 0; }
+    void start() { host_->service.start_mcp(); }
+    void stop() { host_->service.stop_mcp(); }
+    std::string endpoint() const { std::lock_guard lock(host_->service.mcp_mutex); return host_->service.url; }
+    std::string token() const { std::lock_guard lock(host_->service.mcp_mutex); return host_->service.token; }
 };
 } // namespace chat_example

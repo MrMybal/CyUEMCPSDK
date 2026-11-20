@@ -15,8 +15,8 @@ public class CyUEMCPBridge : ModuleRules {
   if(Target.ProjectFile!=null && System.IO.File.Exists(Target.ProjectFile.FullName)) HasNiagara &= !System.Text.RegularExpressions.Regex.IsMatch(System.IO.File.ReadAllText(Target.ProjectFile.FullName),@"\{(?=[^{}]*""Name""\s*:\s*""Niagara"")(?=[^{}]*""Enabled""\s*:\s*false)[^{}]*\}");
   PrivateDefinitions.Add("CYUE_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene","AssetTools"});
-  string Resources=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../../Resources/Native/Win64"));
-  if(System.IO.Directory.Exists(Resources)) foreach(string File in System.IO.Directory.GetFiles(Resources)) RuntimeDependencies.Add(File,StagedFileType.NonUFS);
+  string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK/Win64/CyUEModel.dll"));
+  RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
  }
 
  // BEGIN SPECIALIZED EDITOR BUILD RULES
@@ -67,7 +67,11 @@ public class CyUEMCPBridge : ModuleRules {
 
   string Owner = System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory, "../.."));
   foreach (string FilePath in System.IO.Directory.GetFiles(Owner, "*.uplugin"))
-   if (PluginReference(System.IO.File.ReadAllText(FilePath), Name, true)) return true;
+  {
+   string OwnerDescriptor = System.IO.File.ReadAllText(FilePath);
+   if (PluginReference(OwnerDescriptor, Name, false)) return false;
+   if (PluginReference(OwnerDescriptor, Name, true)) return true;
+  }
 
   if (System.Text.RegularExpressions.Regex.IsMatch(Project, "\"DisableEnginePluginsByDefault\"\\s*:\\s*true",
    System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return false;

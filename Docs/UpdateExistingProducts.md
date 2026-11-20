@@ -9,6 +9,12 @@ développement ; ils ne doivent pas devenir des chemins requis chez le client.
 
 ## Migration d'un plugin Unreal existant
 
+Pour une livraison Fab, viser l'intégration native actuelle. Utiliser
+[le guide de migration du plugin](UpdateExistingPlugin.md), puis
+[les contrôles et déclarations Fab](Fab.md) pour chaque plugin final. Préserver ses outils métier,
+sa licence et ses notices. Les étapes relatives à Core 0.10.1 ci-dessous documentent les produits
+encore basés sur l'intégration historique.
+
 1. Appliquer le guide commun, commencer par un commit de sauvegarde du plugin.
 2. Lire [UpdateExistingPlugin.md](UpdateExistingPlugin.md),
    [UpdateAssistantRuntime.md](UpdateAssistantRuntime.md) et [Licensing.md](Licensing.md).

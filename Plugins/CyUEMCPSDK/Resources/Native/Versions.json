@@ -1,14 +1,15 @@
 {
   "ui_sources": {
-    "examples/chat_app/main.cpp": "74e8774bc82853c414ff2ccf3072415e9c3a4fea190aca875b3502fac7fdc0cd",
-    "examples/chat_app/workspace_ui.hpp": "63037a6ef9c776c8c8f1613d0715127a3ab9c4dbddfad13eaf24cfd19ba52430",
+    "examples/chat_app/main.cpp": "0cf2f769aa00a793a68836dc40909441db0fefcb25832d6b8f07be294e72a20b",
+    "examples/chat_app/workspace_ui.hpp": "d293e29c4dab08bbeb4744d4ed5e646281dd278cad29bbb16fd1f29b1c0bf323",
     "examples/chat_app/attachments.hpp": "9444f955a2a485c31e94ba68cfd1f5898c40cfc3f1de778bbc0fe9c5364b2571",
     "examples/chat_app/clipboard.hpp": "cbc33884752ae9266e679e3baf6be684845b54f7c322a5e9836f76e65b619ac9",
     "src/chat_panel.cpp": "0e37e262b5e0832b703430f86ad113fb34874d5b0c787d1b7b5af04b93ff5f0f",
     "src/chat_controller.cpp": "45c7c1162d2c09fef2872c7163c2fe72b418c8d45de94a9f60665df8f094b24d"
   },
-  "sdk_commit": "791d4d7d7680213b282ec8529d248a10f8494d77",
-  "sdk_version": "0.7.0",
+  "integration_version": "0.7.2",
+  "sdk_commit": "34d4bcae126bc83d1a2925b5047dac36e3d09d92",
+  "sdk_version": "0.7.1",
   "host_addition": "active-unreal-editor-capture",
   "interface": "upstream-chat-lab"
 }

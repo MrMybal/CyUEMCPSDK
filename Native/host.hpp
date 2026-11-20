@@ -23,6 +23,10 @@ struct Service {
     std::string token, url, version;
     std::atomic_bool stopping{false}, writes{false};
     std::mutex mutex;
+    std::mutex mcp_mutex;
+    std::atomic<LocalAccessSettings> access{local_access_settings(LocalAccessProfile::free)};
+    std::filesystem::path connection_file;
+    Json connection_metadata = Json::object();
     Json descriptors = Json::array(), profiles = Json::array();
     std::shared_ptr<ProviderRegistry> providers = std::make_shared<ProviderRegistry>();
     std::shared_ptr<ChangeFeed> changes = std::make_shared<ChangeFeed>();
@@ -44,6 +48,12 @@ struct Service {
     void register_operation(Registry&, const Json&, const std::shared_ptr<Task>&, bool replace = false);
     Json call(const Json&, const CallContext&);
     Json command(const Json&);
+    Json connection_info();
+    Json describe_mcp(LocalAccessSettings, const std::string& endpoint, const std::string& credential) const;
+    void start_mcp();
+    void stop_mcp();
+    void configure_mcp_access(LocalAccessSettings);
+    bool registered_writes() const { return writes.load() || !access.load().control_operations; }
     Json profile(const std::string&);
     void save_profiles();
     ProviderConfig provider_config(const Json&, const std::shared_ptr<Task>&);

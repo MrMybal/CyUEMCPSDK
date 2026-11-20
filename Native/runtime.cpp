@@ -1,9 +1,15 @@
 #include "host.hpp"
+#include "commands.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
 namespace cyue {
 namespace {
+std::string_view access_id(LocalAccessSettings access) {
+    for (const auto& option : chat_example::mcp_access_options)
+        if (local_access_settings(option.profile) == access) return option.id;
+    throw Error("InvalidOptions", "Unknown local MCP access profile");
+}
 Json native_schema(Json schema) {
     // Explicit migration of the old *annotation*, not an unsupported validation rule.
     if (schema.contains("x-cy-kind")) {
@@ -62,7 +68,7 @@ void Task::finish() {
 Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     root = std::filesystem::u8path(config.at("storage").get<std::string>());
     project = std::filesystem::u8path(config.at("project").get<std::string>());
-    version = config.value("version", std::string("0.2.3"));
+    version = config.value("version", std::string(CYUE_INTEGRATION_VERSION));
     private_directory(root); private_directory(root / "tasks"); private_directory(root / "exports");
     descriptors = config.value("operations", Json::array());
     if (std::filesystem::exists(root / "profiles.json"))
@@ -88,9 +94,13 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     McpServerOptions options;
     options.changes = changes;
     mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP", options);
-    token = random_token(32);
-    server = std::make_unique<LocalHttpServer>(token, [this](const Json& j, const CallContext& c) { return call(j, c); });
-    url = "http://127.0.0.1:" + std::to_string(server->start()) + "/mcp";
+    connection_file = std::filesystem::u8path(config.value("connection_file", std::string()));
+    connection_metadata = config.value("connection_metadata", Json::object());
+    const auto saved_access = root / "mcp_access.json";
+    const auto profile = std::filesystem::exists(saved_access)
+        ? parse_json(text_file(saved_access)) : Json{{"access_profile", config.value("mcp_access_profile", "free")}};
+    access = chat_example::mcp_access_from_config(profile);
+    start_mcp();
 }
 Service::~Service() {
     stopping = true;
@@ -98,6 +108,58 @@ Service::~Service() {
     if (mcp) mcp->cancel_all();
     if (server) server->stop();
     local.reset();
+}
+Json Service::connection_info() {
+    std::lock_guard lock(mcp_mutex);
+    return describe_mcp(access.load(), url, token);
+}
+Json Service::describe_mcp(LocalAccessSettings selected, const std::string& endpoint, const std::string& credential) const {
+    auto info = connection_metadata;
+    info.update({{"url", endpoint}, {"token", credential}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT},
+                 {"integration_version", CYUE_INTEGRATION_VERSION},
+                 {"native", true}, {"mcp_access_profile", access_id(selected)}, {"require_token", selected.require_token}});
+    return info;
+}
+void Service::start_mcp() {
+    std::lock_guard lock(mcp_mutex);
+    if (server) return;
+    const auto selected = access.load();
+    const auto dispatch = [this](const Json& request, const CallContext& context) { return call(request, context); };
+    auto credential = selected.require_token ? random_token(32) : std::string{};
+    auto listener = selected.require_token ? std::make_unique<LocalHttpServer>(credential, dispatch)
+        : std::make_unique<LocalHttpServer>(LocalHttpServer::UnauthenticatedLoopback{}, dispatch);
+    auto endpoint = "http://127.0.0.1:" + std::to_string(listener->start()) + "/mcp";
+    if (!connection_file.empty()) write_json(connection_file, describe_mcp(selected, endpoint, credential));
+    url = std::move(endpoint);
+    token = std::move(credential);
+    server = std::move(listener);
+}
+void Service::stop_mcp() {
+    std::lock_guard lock(mcp_mutex);
+    if (server) server->stop();
+    server.reset();
+    token.clear();
+    url.clear();
+    if (!connection_file.empty()) {
+        std::error_code ignored;
+        std::filesystem::remove(connection_file, ignored);
+    }
+}
+void Service::configure_mcp_access(LocalAccessSettings selected) {
+    std::lock_guard lock(mcp_mutex);
+    const auto previous = access.load();
+    if (server && selected.require_token != previous.require_token)
+        throw Error("Busy", "Stop local MCP before changing its token requirement");
+    if (selected == previous) return;
+    const bool published = server && !connection_file.empty();
+    if (published) write_json(connection_file, describe_mcp(selected, url, token));
+    try {
+        write_json(root / "mcp_access.json", {{"access_profile", access_id(selected)}});
+    } catch (...) {
+        if (published) write_json(connection_file, describe_mcp(previous, url, token));
+        throw;
+    }
+    access = selected;
 }
 std::shared_ptr<Task> Service::task(const std::string& owner) {
     auto value = std::make_shared<Task>(root / "tasks", owner);
@@ -164,7 +226,8 @@ Json Service::invoke(const Json& descriptor, const Json& arguments, const CallCo
     context.cancellation.check();
     if (stopping) throw Error("Cancelled", "Editor is shutting down");
     const bool mutates = descriptor.value("mutates", false);
-    if (mutates && !writes.load()) throw Error("AccessDenied", "Enable registered Unreal modifications in Permissions");
+    if (mutates && !(descriptor.at("id") == "ue_python_execute" ? writes.load() : registered_writes()))
+        throw Error("AccessDenied", "Enable registered Unreal modifications in Permissions");
     std::shared_ptr<Task> owned = bound;
     auto params = arguments;
     if (!owned) {
@@ -172,7 +235,7 @@ Json Service::invoke(const Json& descriptor, const Json& arguments, const CallCo
         std::lock_guard lock(mutex);
         if (!id.empty()) {
             auto it = tasks.find(id);
-            if (it == tasks.end() || it->second->owner != context.principal) throw Error("TaskInvalid", "Unknown task for this authenticated connection");
+            if (it == tasks.end() || it->second->owner != context.principal) throw Error("TaskInvalid", "Unknown task for this connection");
             owned = it->second;
         }
     }
@@ -238,7 +301,8 @@ void Service::refresh_operations(Json descriptions) {
 }
 std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
     auto result = std::make_shared<Registry>(Policy([](const auto& c, const auto&, const auto&) {
-        return c.principal == "authenticated-local" || c.principal == "local" ? Decision::allow : Decision::deny;
+        return c.principal == "authenticated-local" || c.principal == "unauthenticated-local" || c.principal == "local"
+            ? Decision::allow : Decision::deny;
     }));
     {
         std::lock_guard lock(mutex);
@@ -260,7 +324,7 @@ std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
         }; result->add(std::move(finish));
         for (bool importing : {true, false}) {
             Operation file; file.name = importing ? "ue_task_import" : "ue_task_export";
-            file.description = importing ? "Copy an existing regular file into an authenticated private task; originals are preserved." : "Keep a task-owned file in this integration's persistent exports folder before finishing the task.";
+            file.description = importing ? "Copy an existing regular file into a private task; originals are preserved." : "Keep a task-owned file in this integration's persistent exports folder before finishing the task.";
             file.input_schema = {{"type", "object"}, {"properties", {{"taskId", {{"type", "string"}}}, {"path", {{"type", "string"}}}}}, {"required", {"taskId", "path"}}, {"additionalProperties", false}};
             file.handler = [this, importing](const auto& p, const auto& c) {
                 std::shared_ptr<Task> t;
@@ -282,8 +346,14 @@ Json Service::call(const Json& j, const CallContext& c) {
 }
 Json Service::command(const Json& j) {
     const auto action = j.at("action").get<std::string>();
-    if (action == "info") return {{"url", url}, {"token", token}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT}, {"native", true}};
-    if (action == "permissions") return {{"writes", writes.load()}};
+    if (action == "info") return connection_info();
+    if (action == "mcp_stop") { stop_mcp(); return connection_info(); }
+    if (action == "mcp_start") { start_mcp(); return connection_info(); }
+    if (action == "mcp_access") {
+        configure_mcp_access(chat_example::mcp_access_from_config({{"access_profile", j.at("profile")}}));
+        return connection_info();
+    }
+    if (action == "permissions") return {{"writes", writes.load()}, {"registered_writes", registered_writes()}};
     if (action == "writes") { writes = j.at("enabled").get<bool>(); return {{"enabled", writes.load()}}; }
     if (action == "profiles") { std::lock_guard lock(mutex); return profiles; }
     if (action == "save_profiles") {

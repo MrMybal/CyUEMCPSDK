@@ -1,6 +1,6 @@
 # CyUEMCPSDK architecture
 
-CyUEMCPSDK 0.2.3 runs the CyMCPSDK 0.7.0 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the SDK source revision in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
+CyUEMCPSDK 0.7.2 runs the CyMCPSDK 0.7.1 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version and SDK source revision in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
 
 ## Modules and host integration
 
@@ -15,9 +15,9 @@ The Runtime module holds portable contracts, and the Editor modules own Unreal E
 
 ## Call paths and permissions
 
-The chat, native SDK client, CLI and external MCP clients invoke the same registered operations for the selected integration. The bridge serves authenticated loopback HTTP, and `CyUEMCPRelay.exe` provides the CLI and stdio MCP entry points. The local connection descriptor supplies transport authentication and editor identity. Business parameters describe the requested operation. [CLI and MCP](SDK070.md#cli-et-mcp)
+The chat, native SDK client, CLI and external MCP clients invoke the same registered operations for the selected integration. The bridge serves loopback HTTP with the selected access profile. The developer build supplies `CyUEMCPRelay.exe` separately for CLI and stdio MCP entry points. The local connection descriptor supplies the endpoint, editor identity and any credential required by the profile. Business parameters describe the requested operation. [CLI and MCP](SDK070.md#cli-et-mcp)
 
-The Unreal write gate starts disabled per service and applies to modifying operations from each client. The chat tool attachment and provider filesystem access are separate controls. Unreal operations declare project effects, undo support and save behavior. Editor handlers run on the game thread and use transactions where applicable. Cancellation can stop a queued call before its handler starts. [Permissions](SDK070.md#autorisations) · [World and actor operations](WorldNiagaraTools.md)
+Free and Token only permit registered edits. Local controlled and Protected require the explicit Unreal write gate. Trusted editor Python always requires that gate, which starts disabled per service. The chat tool attachment and provider filesystem access are separate controls. Unreal operations declare project effects, undo support and save behavior. Editor handlers run on the game thread and use transactions where applicable. Cancellation can stop a queued call before its handler starts. [Permissions](SDK070.md#autorisations) · [World and actor operations](WorldNiagaraTools.md)
 
 Tool families are selected using engine compatibility, active Unreal plugins and the integration's support settings. Catalogue changes invalidate subscribed MCP client caches. Compatible chat providers can search, describe and call tools on demand. [Editor supports](EditorSupports.md) · [SDK options](SDK070.md#options-du-sdk)
 

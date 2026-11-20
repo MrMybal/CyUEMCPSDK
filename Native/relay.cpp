@@ -134,7 +134,7 @@ int run(const std::vector<std::string>& args) {
         return 0;
     }
     if (args == std::vector<std::string>{"--version"}) {
-        print({{"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT}});
+        print({{"integration_version", CYUE_INTEGRATION_VERSION}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT}});
         return 0;
     }
     const bool cli = args.size() > 2 || args.front() != "--editor";
@@ -162,12 +162,12 @@ int run(const std::vector<std::string>& args) {
         const auto endpoint = parse_url(url);
         if (endpoint.scheme != "http" || endpoint.host != "127.0.0.1" || endpoint.target != "/mcp")
             throw Error("InvalidConnection", "Expected a native Unreal loopback endpoint");
-        McpClient remote(url, info.at("token"));
+        McpClient remote(url, info.value("token", std::string()));
         remote.connect();
         if (!cli) serve(remote);
         else if (action == "status") {
             Json instance = Json::object();
-            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit"})
+            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit", "integration_version", "mcp_access_profile", "require_token"})
                 if (info.contains(key)) instance[key] = info.at(key);
             print({{"ok", true}, {"instance", instance}});
         } else if (action == "list") {

@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/PluginResources.ps1"
 $Reference=Join-Path $Root 'Plugins/CyUEMCPSDK'
 $PluginPath=(Resolve-Path -LiteralPath $PluginPath).Path
 $Descriptors=@(Get-ChildItem -LiteralPath $PluginPath -Filter '*.uplugin' -File)
@@ -16,9 +17,12 @@ $Descriptor=Get-Content -LiteralPath $Descriptors[0].FullName -Raw | ConvertFrom
 if(!$Descriptor.PSObject.Properties['Modules']){$Descriptor | Add-Member Modules @()}
 $Target=[IO.Path]::GetFullPath((Join-Path $PluginPath ('Source/'+$ModuleName)))
 $Resource=[IO.Path]::GetFullPath((Join-Path $PluginPath ('Resources/'+$Prefix+'SDK')))
+$ThirdParty=[IO.Path]::GetFullPath((Join-Path $PluginPath "Source/ThirdParty/${Prefix}SDK"))
 $PluginBoundary=$PluginPath.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar
-if(!$Target.StartsWith($PluginBoundary,[StringComparison]::OrdinalIgnoreCase) -or !$Resource.StartsWith($PluginBoundary,[StringComparison]::OrdinalIgnoreCase)){throw 'Output must remain inside the named plugin.'}
-if((Test-Path -LiteralPath $Target) -or (Test-Path -LiteralPath $Resource)){throw 'Refusing to replace an existing module/resource tree. Adapt an existing integration rather than duplicating it.'}
+foreach($Destination in @($Target,$Resource,$ThirdParty)){
+ if(!$Destination.StartsWith($PluginBoundary,[StringComparison]::OrdinalIgnoreCase)){throw 'Output must remain inside the named plugin.'}
+ if(Test-Path -LiteralPath $Destination){throw 'Refusing to replace an existing module/resource tree. Adapt an existing integration rather than duplicating it.'}
+}
 foreach($Existing in $Descriptor.Modules){if($Existing.Name -eq $ModuleName){throw 'Module name is already registered.'}}
 foreach($Other in Get-ChildItem -LiteralPath (Split-Path $PluginPath -Parent) -Filter '*.uplugin' -File -Recurse){
  $OtherDescriptor=Get-Content -LiteralPath $Other.FullName -Raw | ConvertFrom-Json
@@ -28,7 +32,13 @@ foreach($ExistingManifest in Get-ChildItem -LiteralPath (Split-Path $PluginPath 
  $ExistingEmbedding=Get-Content -LiteralPath $ExistingManifest.FullName -Raw | ConvertFrom-Json
  if($ExistingEmbedding.prefix -eq $Prefix){throw "C++/Python prefix $Prefix already exists in $($ExistingManifest.FullName)"}
 }
-if(!(Test-Path -LiteralPath "$Reference/Resources/Native/Win64/CyUEModel.dll")){throw 'Build Scripts/BuildNative.ps1 first.'}
+$ReferenceThirdParty="$Reference/Source/ThirdParty/CyMCPSDK"
+if(!(Test-Path -LiteralPath "$ReferenceThirdParty/Win64/CyUEModel.dll")){throw 'Build Scripts/BuildNative.ps1 first.'}
+$ReferenceVersion=(Get-Content -LiteralPath "$Reference/CyUEMCPSDK.uplugin" -Raw | ConvertFrom-Json).VersionName
+$NativeVersionFile="$Reference/Resources/Native/Versions.json"
+$NativeVersion=(Get-Content -LiteralPath $NativeVersionFile -Raw | ConvertFrom-Json).integration_version
+if($NativeVersion -ne $ReferenceVersion){throw 'Build Scripts/BuildNative.ps1 for the current integration version first.'}
+$Copyright='// Copyright (c) 2026 Cyberalien. Licensed under MIT. See the SDK notice in LICENCES.'
 $Api=$ModuleName.ToUpperInvariant()+'_API'
 function Convert-Names([string]$Text){
  $Text=$Text.Replace('FCyNativeRuntime','F'+$Prefix+'NativeRuntime').Replace('FCyAssistantContext','F'+$Prefix+'AssistantContext')
@@ -62,6 +72,7 @@ foreach($Part in @('CyUEMCPCore','CyUEMCPBridge','CyUEAssistant')){
   if($File.Name -like '*Tests.cpp' -or $File.Name -like '*Tests.inl'){continue}
   $Relative=$File.FullName.Substring(("$Reference/Source/$Part").Length+1).Replace('\','/')
   $Text=Remove-DevTests (Get-Content -LiteralPath $File.FullName -Raw)
+  if($Text -notmatch '(?im)^\s*(//|/\*|\*)\s*copyright\b.*\b\d{4}\b'){$Text=$Copyright+[Environment]::NewLine+$Text}
   if($File.Name -eq 'CyNativeABI.h'){
    # ABI v1 is intentionally shared/guarded; each renamed DLL resolves its own exports.
    [IO.File]::WriteAllText("$Stage/Module/$Relative",$Text,[Text.UTF8Encoding]::new($false)); continue
@@ -79,13 +90,14 @@ foreach($Part in @('CyUEMCPCore','CyUEMCPBridge','CyUEAssistant')){
   $Text=$Text.Replace('FindPlugin(TEXT("CyUEMCPSDK"))','FindPlugin(TEXT("__OWNER_PLUGIN__"))')
   $Text=$Text.Replace('IsModuleLoaded(TEXT("CyUEMCPCore"))','IsModuleLoaded(TEXT("'+$ModuleName+'"))')
   foreach($OriginalApi in @('CYUEMCPCORE_API','CYUEMCPBRIDGE_API','CYUEASSISTANT_API')){$Text=$Text.Replace($OriginalApi,$Api)}
-  $Text=$Text.Replace('Resources/Native/','Resources/'+$Prefix+'SDK/Native/')
+  $Text=$Text.Replace('Source/ThirdParty/CyMCPSDK/',"Source/ThirdParty/${Prefix}SDK/")
   $Output=Join-Path "$Stage/Module" (Convert-Names $Relative)
   New-Item -ItemType Directory -Path (Split-Path $Output -Parent) -Force | Out-Null
   [IO.File]::WriteAllText($Output,(Convert-Names $Text).Replace('__OWNER_PLUGIN__',$OwnerName),[Text.UTF8Encoding]::new($false))
  }
 }
 $Facade=@"
+$Copyright
 #include "$($Prefix)Registry.h"
 #include "$($Prefix)Bridge.h"
 #include "$($Prefix)Assistant.h"
@@ -111,6 +123,7 @@ $SpecializedMatch=[regex]::Match($ReferenceRules,'(?s)// BEGIN SPECIALIZED EDITO
 if(!$SpecializedMatch.Success){throw 'Missing reference specialized editor build rules.'}
 $SpecializedRules=Convert-Names $SpecializedMatch.Groups[1].Value
 $BuildRules=@"
+$Copyright
 using UnrealBuildTool;
 using System.IO;
 public class $ModuleName : ModuleRules {
@@ -131,7 +144,12 @@ public class $ModuleName : ModuleRules {
   PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene"});
   string Resources=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../Resources/$($Prefix)SDK"));
-  if(Directory.Exists(Resources)) foreach(string FilePath in Directory.GetFiles(Resources,"*",SearchOption.AllDirectories)) RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);
+  string Native=Path.GetFullPath(Path.Combine(ModuleDirectory,"../ThirdParty/${Prefix}SDK/Win64/${Prefix}Model.dll"));
+  RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
+  if(Directory.Exists(Resources)) foreach(string FilePath in Directory.GetFiles(Resources,"*",SearchOption.AllDirectories)){
+   string Extension=Path.GetExtension(FilePath).ToLowerInvariant();
+   if(Extension!=".exe" && Extension!=".msi") RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);
+  }
   string Notices=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../LICENCES"));
   if(Directory.Exists(Notices)) foreach(string FilePath in Directory.GetFiles(Notices,"*",SearchOption.AllDirectories)) RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);
  }
@@ -139,27 +157,22 @@ $SpecializedRules
 }
 "@
 [IO.File]::WriteAllText("$Stage/Module/$ModuleName.Build.cs",$BuildRules,[Text.UTF8Encoding]::new($false))
-Copy-Item -LiteralPath "$Reference/Resources/Native","$Reference/Resources/Connectors" -Destination "$Stage/Resources" -Recurse
-Move-Item -LiteralPath "$Stage/Resources/Native/Win64/CyUEModel.dll" -Destination "$Stage/Resources/Native/Win64/$($Prefix)Model.dll"
-Move-Item -LiteralPath "$Stage/Resources/Native/Win64/CyUEMCPRelay.exe" -Destination "$Stage/Resources/Native/Win64/$($Prefix)MCPRelay.exe"
-$ConfigWriter=@'
-param([Parameter(Mandatory)][string]$EditorConnection,[Parameter(Mandatory)][string]$Output)
-$ErrorActionPreference='Stop'
-$Connection=(Get-Item -LiteralPath $EditorConnection).FullName
-$Relay=Join-Path $PSScriptRoot 'Native/Win64/__PREFIX__MCPRelay.exe'
-if(!(Test-Path -LiteralPath $Relay)){throw 'Native relay missing.'}
-@{mcpServers=@{__MODULE__=@{command=[IO.Path]::GetFullPath($Relay);args=@('--editor',$Connection)}}} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Output -Encoding utf8
-Write-Output 'Configuration written without embedding a token.'
-'@
-[IO.File]::WriteAllText("$Stage/Resources/WriteMCPConfig.ps1",$ConfigWriter.Replace('__PREFIX__',$Prefix).Replace('__MODULE__',$ModuleName),[Text.UTF8Encoding]::new($false))
+New-Item -ItemType Directory -Path "$Stage/Resources/Native" -Force | Out-Null
+Copy-Item -LiteralPath $NativeVersionFile -Destination "$Stage/Resources/Native"
+Copy-PluginResources "$Reference/Resources/Connectors" "$Stage/Resources/Connectors"
+Copy-PluginResources $ReferenceThirdParty "$Stage/ThirdParty"
+Move-Item -LiteralPath "$Stage/ThirdParty/Win64/CyUEModel.dll" -Destination "$Stage/ThirdParty/Win64/${Prefix}Model.dll"
+Copy-Item -LiteralPath "$PSScriptRoot/WriteMCPConfig.ps1" -Destination "$Stage/Resources"
 Copy-Item -Path "$Reference/LICENCES/*" -Destination "$Stage/LICENCES"
 foreach($Notice in Get-ChildItem -LiteralPath "$Stage/LICENCES" -File){
  $Existing=Join-Path "$PluginPath/LICENCES" $Notice.Name
  if((Test-Path -LiteralPath $Existing) -and (Get-FileHash -LiteralPath $Existing).Hash -ne (Get-FileHash -LiteralPath $Notice.FullName).Hash){throw "Review existing license notice before updating: $Existing"}
 }
 foreach($File in Get-ChildItem -LiteralPath "$Stage/Module" -File -Recurse){$Hashes[$File.FullName.Substring(("$Stage/Module/").Length)]=(Get-FileHash -LiteralPath $File.FullName).Hash.ToLowerInvariant()}
-@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion='0.2.3';files=$Hashes} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
-$Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit'}
+$NativeRelative="Source/ThirdParty/${Prefix}SDK/Win64/${Prefix}Model.dll"
+$NativeHash=(Get-FileHash -LiteralPath "$Stage/ThirdParty/Win64/${Prefix}Model.dll").Hash.ToLowerInvariant()
+@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion=$ReferenceVersion;files=$Hashes;nativeLibrary=$NativeRelative;nativeSha256=$NativeHash} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
+$Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit';PlatformAllowList=@('Win64');WhitelistPlatforms=@('Win64')}
 if(!$Descriptor.PSObject.Properties['Plugins']){$Descriptor | Add-Member Plugins @()}
 if(!@($Descriptor.Plugins | Where-Object Name -eq 'PythonScriptPlugin').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='PythonScriptPlugin';Enabled=$true;Optional=$true}}
 if(!@($Descriptor.Plugins | Where-Object Name -eq 'Niagara').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='Niagara';Enabled=$true;Optional=$true}}
@@ -167,19 +180,22 @@ foreach($FeaturePlugin in @('PCG','Metasound','ControlRig','Cascade','Avalanche'
  if(!@($Descriptor.Plugins | Where-Object Name -eq $FeaturePlugin).Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=$false;Optional=$true}}
 }
 Copy-Item -LiteralPath $Descriptors[0].FullName -Destination "$Stage/original.uplugin"
-New-Item -ItemType Directory -Path "$PluginPath/Source","$PluginPath/Resources","$PluginPath/LICENCES" -Force | Out-Null
+New-Item -ItemType Directory -Path "$PluginPath/Source/ThirdParty","$PluginPath/Resources","$PluginPath/LICENCES" -Force | Out-Null
 # Both absolute directory destinations were checked against PluginBoundary above.
 Move-Item -LiteralPath "$Stage/Module" -Destination $Target
 Move-Item -LiteralPath "$Stage/Resources" -Destination $Resource
+Move-Item -LiteralPath "$Stage/ThirdParty" -Destination $ThirdParty
 Copy-Item -Path "$Stage/LICENCES/*" -Destination "$PluginPath/LICENCES" -Force
 $Filter="$PluginPath/Config/FilterPlugin.ini"
 New-Item -ItemType Directory -Path "$PluginPath/Config" -Force | Out-Null
 $FilterText=if(Test-Path -LiteralPath $Filter){Get-Content -LiteralPath $Filter -Raw}else{'[FilterPlugin]'+[Environment]::NewLine}
 if($FilterText -notmatch '(?m)^\[FilterPlugin\]'){$FilterText+=[Environment]::NewLine+'[FilterPlugin]'+[Environment]::NewLine}
-foreach($Rule in @("/Resources/$($Prefix)SDK/...",'/LICENCES/...')){if(!$FilterText.Contains($Rule)){$FilterText+=[Environment]::NewLine+$Rule+[Environment]::NewLine}}
+foreach($Rule in @("/Resources/${Prefix}SDK/...","/Source/ThirdParty/${Prefix}SDK/...",'/LICENCES/...','-/.../*.exe','-/.../*.msi')){
+ if(!$FilterText.Contains($Rule)){$FilterText+=[Environment]::NewLine+$Rule+[Environment]::NewLine}
+}
 [IO.File]::WriteAllText($Filter,$FilterText,[Text.UTF8Encoding]::new($false))
 $Descriptor | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $Descriptors[0].FullName -Encoding utf8
 Write-Output "Embedded one Editor module: $ModuleName; Python class unreal.$($Prefix)EditorTools"
-Write-Output "Native library: Resources/$($Prefix)SDK/Native/Win64/$($Prefix)Model.dll"
+Write-Output "Native library: $NativeRelative"
 Write-Output "Descriptor backup and prepared notices: $Stage"
 Write-Output 'Existing product tools and CyToolsCore dependencies require project-specific migration; they were preserved.'

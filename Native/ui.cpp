@@ -13,6 +13,10 @@
 #include "journal.hpp"
 #include "attachments.hpp"
 #include "clipboard.hpp"
+namespace {
+struct App;
+void draw_app_tools(App& app);
+}
 #include "workspace_ui.hpp"
 DWORD WINAPI CyUEWorkspaceModuleName(HMODULE module, LPWSTR path, DWORD size) {
     if (!module) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -39,6 +43,17 @@ LONG_PTR WINAPI CyUEWorkspaceWindowData(HWND, int, LONG_PTR) { return 0; }
 #undef Commands
 #undef ChatController
 
+namespace {
+void draw_app_tools(App& app) {
+    chat_example::draw_app_tools(app);
+    if (!cyui::beginSection(cyui::trLabel("Unreal mutation permission").c_str(), false)) return;
+    bool writes = app.commands.changes_allowed();
+    if (cyui::toggleSwitch(cyui::trLabel("Allow controlled Unreal edits and trusted Python").c_str(), &writes))
+        app.commands.allow_changes(writes);
+    cyui::endSection();
+}
+}
+
 namespace cyue {
 namespace {
 struct ContextScope {
@@ -58,10 +73,14 @@ void ensure_device() {
 }
 void host_translations() {
     ::translations(); chat_example::workspace_translations();
-    cyui::registerTranslations("en", {{"Counter", "Registered Unreal operations"}, {"Allow counter changes", "Allow registered Unreal modifications"},
-        {"AI may use app commands", "AI may use Unreal tools"}, {"Allow all actions", "Allow project file editing"}, {"Expose local MCP", "Show MCP connection details"}});
-    cyui::registerTranslations("fr", {{"Counter", "Opérations Unreal enregistrées"}, {"Allow counter changes", "Autoriser les modifications Unreal enregistrées"},
-        {"AI may use app commands", "Autoriser les outils Unreal"}, {"Allow all actions", "Autoriser la modification des fichiers du projet"}, {"Expose local MCP", "Afficher la connexion MCP"},
+    cyui::registerTranslations("en", {{"Counter", "Registered Unreal operations"},
+        {"AI may use app commands", "AI may use Unreal tools"}, {"Allow all actions", "Allow project file editing"},
+        {"Counter changes are blocked by this profile.", "This profile requires explicit permission for Unreal edits."}});
+    cyui::registerTranslations("fr", {{"Counter", "Opérations Unreal enregistrées"},
+        {"AI may use app commands", "Autoriser les outils Unreal"}, {"Allow all actions", "Autoriser la modification des fichiers du projet"},
+        {"Counter changes are blocked by this profile.", "Ce profil exige une autorisation explicite pour modifier Unreal."},
+        {"Unreal mutation permission", "Autorisation de modification Unreal"},
+        {"Allow controlled Unreal edits and trusted Python", "Autoriser les modifications contrôlées et le Python de confiance"},
         {"Capture active Unreal editor", "Capturer l’éditeur Unreal actif"}});
 }
 std::string clipboard_text;

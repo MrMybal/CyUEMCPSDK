@@ -46,6 +46,16 @@ using FCyUIVector = FVector2D;
 namespace {
 TArray<TWeakPtr<SWindow>> AssistantWindows;
 TWeakPtr<SWindow> LastEditorWindow;
+bool SaveEditorPng(const FIntVector& Size, const TArray<FColor>& Pixels, const FString& Path) {
+#if ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION >= 1
+    TArray64<uint8> PNG;
+    FImageUtils::PNGCompressImageArray(Size.X, Size.Y, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), PNG);
+#else
+    TArray<uint8> PNG;
+    FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG);
+#endif
+    return PNG.Num() > 0 && FFileHelper::SaveArrayToFile(PNG, *Path);
+}
 void ObserveEditorWindow(const TSharedPtr<SWindow>& Window) {
     if (!Window || Window->GetType() != EWindowType::Normal) return;
     if (Window->GetTag() == FName(TEXT("MCP.NativeAssistantWindow"))) return;
@@ -94,13 +104,11 @@ class SCyNativeAssistant : public SLeafWidget
         if (!FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size) || Size.X <= 0 || Size.Y <= 0) {
             auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("capture_error")); O->SetStringField(TEXT("message"), TEXT("Unreal could not capture the selected editor window.")); Command(O); return;
         }
-        TArray<uint8> PNG;
-        FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG);
         auto Stage = CyUEJson::Parse(Command(FString(TEXT("{\"action\":\"capture_directory\"}"))));
         FString Folder; if (!Stage || !Stage->TryGetStringField(TEXT("path"), Folder)) return;
         IFileManager::Get().MakeDirectory(*Folder, true);
         FString Path = Folder / (FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".png"));
-        if (FFileHelper::SaveArrayToFile(PNG, *Path)) {
+        if (SaveEditorPng(Size, Pixels, Path)) {
             auto Info = MakeShared<FJsonObject>(); Info->SetStringField(TEXT("action"), TEXT("capture_info")); Info->SetStringField(TEXT("title"), Window->GetTitle().ToString());
             Info->SetStringField(TEXT("path"), Path); Info->SetNumberField(TEXT("width"), Size.X); Info->SetNumberField(TEXT("height"), Size.Y); Command(Info);
             auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("attach")); O->SetBoolField(TEXT("temporary"), true); O->SetArrayField(TEXT("files"), {MakeShared<FJsonValueString>(Path)}); Command(O);
@@ -290,8 +298,7 @@ public:
         Test->TestTrue(TEXT("Native CyUI test completed"), Done);
         TArray<FColor> Pixels; FIntVector Size;
         if (FSlateApplication::Get().TakeScreenshot(WindowA.ToSharedRef(), Pixels, Size)) {
-            TArray<uint8> PNG; FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG);
-            const FString Path = FPaths::ProjectSavedDir() / (Live ? TEXT("CyUI-Live.png") : TEXT("CyUI-Native.png")); FFileHelper::SaveArrayToFile(PNG, *Path);
+            const FString Path = FPaths::ProjectSavedDir() / (Live ? TEXT("CyUI-Live.png") : TEXT("CyUI-Native.png")); SaveEditorPng(Size, Pixels, Path);
         }
         auto B = CyUEJson::Parse(TestB->Command(FString(TEXT("{\"action\":\"state\"}"))));
         FString Draft; if (B) B->TryGetStringField(TEXT("draft"), Draft); Test->TestEqual(TEXT("Independent draft"), Draft, FString(TEXT("independent draft B")));

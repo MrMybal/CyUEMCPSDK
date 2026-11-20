@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string[]]$Versions,[string]$Output=(Join-Path $PSScriptRoot '../dist/CPPMCP'),[string]$BuildRoot=(Join-Path $PSScriptRoot '../Builds/UE5.3'),[switch]$KeepStage)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/PluginResources.ps1"
 $Names=@('CyUEMCPSDK','CyUEMCP')
 if($Versions.Count -ne 1){throw 'Build and package one engine version at a time using the single reused validation project.'}
 New-Item -ItemType Directory -Force -Path $Output | Out-Null
@@ -25,7 +26,8 @@ foreach($Version in $Versions){
   $ModuleInfo=Get-Content -LiteralPath $Modules[0].FullName -Raw | ConvertFrom-Json
   if(!$ModuleInfo.BuildId){throw 'Unverified engine build ID'}
   New-Item -ItemType Directory -Path "$Target/Binaries/Win64" -Force | Out-Null
-  foreach($Folder in @('Source','Resources','Config','LICENCES')){if(Test-Path -LiteralPath "$Source/$Folder"){Copy-Item -LiteralPath "$Source/$Folder" -Destination $Target -Recurse}}
+  foreach($Folder in @('Source','Config','LICENCES')){if(Test-Path -LiteralPath "$Source/$Folder"){Copy-Item -LiteralPath "$Source/$Folder" -Destination $Target -Recurse}}
+  if(Test-Path -LiteralPath "$Source/Resources"){Copy-PluginResources "$Source/Resources" "$Target/Resources"}
   foreach($File in @("$Name.uplugin",'LICENSE')){Copy-Item -LiteralPath "$Source/$File" -Destination $Target}
   foreach($SourceFile in Get-ChildItem -LiteralPath "$Source/Source" -File -Recurse){
    $Relative=$SourceFile.FullName.Substring($Source.Length+1)
@@ -36,16 +38,15 @@ foreach($Version in $Versions){
   foreach($Entry in $ModuleInfo.Modules.PSObject.Properties){Copy-Item -LiteralPath (Join-Path "$Built/Binaries/Win64" $Entry.Value) -Destination "$Target/Binaries/Win64"}
  }
  $NativePin=Get-Content -LiteralPath "$Stage/CyUEMCPSDK/Resources/Native/Versions.json" -Raw | ConvertFrom-Json
- if(!$NativePin.sdk_version -or $NativePin.sdk_commit -ne $Record.sdk_commit){throw 'Package SDK revision does not match the Unreal build record.'}
- foreach($Required in @('CyUEModel.dll','CyUEMCPRelay.exe')){
-  $Binary=Join-Path $Stage "CyUEMCPSDK/Resources/Native/Win64/$Required"
-  if(!(Test-Path -LiteralPath $Binary)){throw "Missing native runtime: $Required"}
-  $BuiltBinary=Join-Path $BuildRoot "Plugins/CyUEMCPSDK/Resources/Native/Win64/$Required"
-  $Hash=(Get-FileHash -LiteralPath $Binary).Hash.ToLowerInvariant()
-  if($Hash -ne (Get-FileHash -LiteralPath $BuiltBinary).Hash -or $Hash -ne $Record.native_files.$Required){throw "Runtime does not match UE $Version validation"}
+ if(!$NativePin.sdk_version -or $NativePin.sdk_commit -ne $Record.sdk_commit -or $NativePin.integration_version -ne $Descriptor.VersionName){
+  throw 'Package SDK revision or integration version does not match the Unreal build.'
  }
+ $Binary=Join-Path $Stage 'CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll'
+ $BuiltBinary=Join-Path $BuildRoot 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll'
+ $Hash=(Get-FileHash -LiteralPath $Binary).Hash.ToLowerInvariant()
+ if($Hash -ne (Get-FileHash -LiteralPath $BuiltBinary).Hash -or $Hash -ne $Record.native_files.'CyUEModel.dll'){throw "Runtime does not match UE $Version validation"}
  foreach($File in Get-ChildItem -LiteralPath $Stage -File -Recurse){
-  if($File.Extension -in @('.py','.pyc','.pdb') -or $File.Name -eq 'assistant-win64-cp313.zip'){throw "Legacy/debug payload in package: $($File.Name)"}
+  if($File.Extension -in @('.exe','.msi','.py','.pyc','.pdb') -or $File.Name -eq 'assistant-win64-cp313.zip'){throw "Unsupported payload in package: $($File.Name)"}
   $Relative=$File.FullName.Substring($Stage.Length+1).Replace('\','/')
   $Inventory[$Relative]=(Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
  }

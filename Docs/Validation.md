@@ -1,6 +1,6 @@
 # Validation — 0.1.5
 
-For current native validation with CyMCPSDK 0.7.0, read [SDK070.md](SDK070.md#validation-locale).
+For native CyMCPSDK validation, read [SDK070.md](SDK070.md#validation-locale).
 The initial migration checks are recorded in [CPPMCPValidation.md](CPPMCPValidation.md).
 The 0.1.x evidence below describes the previous implementation.
 

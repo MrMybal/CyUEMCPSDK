@@ -27,7 +27,8 @@ UE 5.3 last for the normal demo. See [EditorSupports.md](EditorSupports.md).
 The native build consumes the upstream `CyMCP::Core`, `MCP`, `AI`, `Local` and `ChatUI`
 targets and `CyUI::DocumentViews` and `DocumentIO` from their local checkouts. Chat Lab supplies
 the attachment interface, and Unreal supplies the active editor capture.
-The end-user plugin carries `Resources/Native/Win64/CyUEModel.dll` and `CyUEMCPRelay.exe`.
+The end-user plugin carries `Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll`. The developer build stages the CLI
+and stdio relay separately in `Reports/Tools`.
 The bundled native runtime runs independently of a developer checkout. Optional Python editor tools use
 the engine's embedded Python when enabled.
 The native ABI version is checked before loading. Native source targets remain Windows x64 Editor,
@@ -89,10 +90,11 @@ generated-file results also include the owning task ID. Clients must migrate exp
 ./Scripts/WriteMCPConfig.ps1 -EditorConnection "$env:LOCALAPPDATA/CyUEMCPSDK/editor-PID.connection.json" -Output ./mcp.local.json
 ```
 
-The generated config runs the native stdio relay and contains a connection-file path, not a token.
-The direct authenticated loopback endpoint uses CyMCPSDK's real MCP server.
+The generated config uses native loopback HTTP. It reads the URL from the connection file and references a
+token environment variable when the selected profile requires one. `-Transport Stdio` selects the separately
+built developer relay. See [client settings](SDK070.md#cli-et-mcp).
 
-- `ue_task_begin {}` returns a private task ID for this authenticated connection.
+- `ue_task_begin {}` returns a private task ID for this connection.
 - `ue_task_import {taskId,path}` copies a regular input file; its original is preserved.
 - Registered operations accept `taskId`, which supplies the native handler workspace.
 - `ue_task_export {taskId,path}` keeps an owned file in the integration's persistent exports folder.
