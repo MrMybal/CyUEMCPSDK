@@ -45,7 +45,9 @@ int NativeInvoke(void* User, const char* Operation, const char* Parameters, cons
             auto P = CyUEJson::Parse(Call->Parameters);
             auto Reply = MakeShared<FJsonObject>();
             auto Policy = CyUEJson::Parse(Runtime->Call(TEXT("{\"action\":\"permissions\"}")));
-            bool AllowWrites = false; if (Policy) Policy->TryGetBoolField(TEXT("writes"), AllowWrites);
+            bool AllowWrites = false;
+            if (Policy && !Policy->TryGetBoolField(TEXT("registered_writes"), AllowWrites))
+                Policy->TryGetBoolField(TEXT("writes"), AllowWrites);
             auto Result = P ? FCyUEMCPCoreModule::Get().Registry.Execute(Call->Operation,
                 {Call->Request, Call->Workspace}, P.ToSharedRef(), AllowWrites)
                 : FCyUEResult::Error(TEXT("InvalidParameters"), TEXT("Expected an object"));
@@ -93,9 +95,9 @@ TArray<TSharedPtr<FJsonValue>> MigrateProfiles() {
 bool FCyNativeRuntime::Start(FString& Error) {
     auto Plugin = IPluginManager::Get().FindPlugin(TEXT("CyUEMCPSDK"));
     if (!Plugin) { Error = TEXT("Assistant plugin resources are unavailable"); return false; }
-    const FString Path = Plugin->GetBaseDir() / TEXT("Resources/Native/Win64/CyUEModel.dll");
+    const FString Path = Plugin->GetBaseDir() / TEXT("Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll");
     Library = FPlatformProcess::GetDllHandle(*Path);
-    if (!Library) { Error = TEXT("Native CyMCPSDK/CyUI library missing. Build Scripts/BuildNative.ps1 and package Resources/Native."); return false; }
+    if (!Library) { Error = TEXT("Native CyMCPSDK/CyUI library missing. Build Scripts/BuildNative.ps1 and package the ThirdParty directory."); return false; }
 #define CY_LOAD(Member, Name) Member = reinterpret_cast<decltype(Member)>(FPlatformProcess::GetDllExport(Library, TEXT(Name))); if (!Member) { Error = TEXT("Native ABI export missing: ") TEXT(Name); return false; }
     CY_LOAD(ABI, "cyue_abi_version"); CY_LOAD(Create, "cyue_service_create"); CY_LOAD(Destroy, "cyue_service_destroy");
     CY_LOAD(Command, "cyue_service_command"); CY_LOAD(Free, "cyue_string_free"); CY_LOAD(CreateView, "cyue_view_create");
@@ -106,27 +108,33 @@ bool FCyNativeRuntime::Start(FString& Error) {
     // Project-local user storage isolates profiles/tasks from other projects and plugins.
     Config->SetStringField(TEXT("storage"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyUEMCPSDK/Native")));
     Config->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
-    Config->SetStringField(TEXT("version"), Plugin->GetDescriptor().VersionName);
     Config->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe());
     Config->SetArrayField(TEXT("profiles"), MigrateProfiles());
+    FString AccessProfile;
+    if (GConfig->GetString(TEXT("CyUEMCP.MCP"), TEXT("AccessProfile"), AccessProfile, GEditorIni))
+        Config->SetStringField(TEXT("mcp_access_profile"), AccessProfile);
+    ConnectionFile = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("CyUEMCPSDK"), FString::Printf(TEXT("editor-%u.connection.json"), FPlatformProcess::GetCurrentProcessId()));
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(ConnectionFile), true);
+    Config->SetStringField(TEXT("connection_file"), ConnectionFile);
+    auto Metadata = MakeShared<FJsonObject>();
+    Metadata->SetNumberField(TEXT("pid"), FPlatformProcess::GetCurrentProcessId());
+    Metadata->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
+    Metadata->SetStringField(TEXT("plugin"), Plugin->GetName());
+    Metadata->SetStringField(TEXT("library"), FPaths::ConvertRelativePathToFull(Path));
+    Config->SetObjectField(TEXT("connection_metadata"), Metadata);
     CyNativeHost Host{sizeof(CyNativeHost), 1, this, NativeInvoke}; char* NativeError = nullptr;
     FTCHARToUTF8 JSON(*CyUEJson::Stringify(Config)); Service = Create(JSON.Get(), &Host, &NativeError);
     if (NativeError) { Error = UTF8_TO_TCHAR(NativeError); Free(NativeError); }
     if (!Service) return false;
     auto Info = CyUEJson::Parse(Call(TEXT("{\"action\":\"info\"}")));
-    if (!Info) { Error = TEXT("Native SDK returned invalid endpoint information"); return false; }
-    Info->SetNumberField(TEXT("pid"), FPlatformProcess::GetCurrentProcessId());
-    Info->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
-    Info->SetStringField(TEXT("plugin"), Plugin->GetName());
-    Info->SetStringField(TEXT("library"), FPaths::ConvertRelativePathToFull(Path));
+    if (!Info || !Info->HasField(TEXT("mcp_access_profile"))) {
+        Error = TEXT("Native SDK with local MCP access profiles is required. Rebuild the native library."); return false;
+    }
     FString SDKVersion, SDKCommit;
     Info->TryGetStringField(TEXT("version"), SDKVersion);
     Info->TryGetStringField(TEXT("sdk_commit"), SDKCommit);
     UE_LOG(LogTemp, Display, TEXT("%s loaded CyMCPSDK %s (%s) from %s"),
         *Plugin->GetName(), *SDKVersion, *SDKCommit, *FPaths::ConvertRelativePathToFull(Path));
-    ConnectionFile = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("CyUEMCPSDK"), FString::Printf(TEXT("editor-%u.connection.json"), FPlatformProcess::GetCurrentProcessId()));
-    IFileManager::Get().MakeDirectory(*FPaths::GetPath(ConnectionFile), true);
-    if (!FFileHelper::SaveStringToFile(CyUEJson::Stringify(Info.ToSharedRef()), *ConnectionFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { Error = TEXT("Cannot publish editor connection descriptor"); return false; }
     return true;
 }
 void FCyNativeRuntime::BeginStop() { FScopeLock Lifetime(&CallbackMutex); bStopping.Store(true); }

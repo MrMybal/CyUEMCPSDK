@@ -3,7 +3,7 @@ void WorkspaceScreenshot(FAutomationTestBase* Test, const TSharedPtr<SWindow>& W
     TArray<FColor> Pixels; FIntVector Size;
     const bool Captured = FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size);
     Test->TestTrue(TEXT("SDK workspace screenshot captured"), Captured);
-    if (Captured) { TArray<uint8> PNG; FImageUtils::CompressImageArray(Size.X, Size.Y, Pixels, PNG); Test->TestTrue(TEXT("SDK screenshot saved"), FFileHelper::SaveArrayToFile(PNG, *(FPaths::ProjectSavedDir() / Name))); }
+    if (Captured) Test->TestTrue(TEXT("SDK screenshot saved"), SaveEditorPng(Size, Pixels, FPaths::ProjectSavedDir() / Name));
 }
 class FCyWorkspaceWait : public IAutomationLatentCommand {
     FAutomationTestBase* Test;
@@ -193,8 +193,12 @@ public:
             Send(TEXT("CYUE_FIXTURE_ACTOR=") + Actor->GetPathName());
             ++Stage;
         } else if (Stage == 1 && !Busy && Messages.Num() >= 2) {
-            Test->TestTrue(TEXT("On-demand chat receives the editor mutation denial"), Latest.Contains(TEXT("CYUE_CHAT_TOOL_DENIED")));
-            Test->TestEqual(TEXT("Denied chat action leaves the real actor unchanged"), Actor->GetActorLabel(), FString(TEXT("CYUE_CHAT_ORIGINAL")));
+            const auto Policy = CyUEJson::Parse(Runtime->Call(TEXT("{\"action\":\"permissions\"}")));
+            const bool ProfileAllowsEdits = Policy && Policy->GetBoolField(TEXT("registered_writes"));
+            Test->TestTrue(TEXT("On-demand chat follows the selected profile"),
+                Latest.Contains(ProfileAllowsEdits ? TEXT("CYUE_CHAT_TOOL_OK") : TEXT("CYUE_CHAT_TOOL_DENIED")));
+            Test->TestEqual(TEXT("The selected profile governs the real actor change"), Actor->GetActorLabel(),
+                FString(ProfileAllowsEdits ? TEXT("CYUE_CHAT_MUTATED") : TEXT("CYUE_CHAT_ORIGINAL")));
             Writes(true);
             Send(TEXT("CYUE_FIXTURE_ACTOR=") + Actor->GetPathName());
             ++Stage;

@@ -1,7 +1,7 @@
 # Native Chat Lab workspace in Unreal
 
-CyUEMCPSDK uses the official CyMCPSDK Chat Lab interface with one added Unreal control,
-**Capture active Unreal editor**. The workspace was introduced on `CPPMCP`.
+CyUEMCPSDK uses the official CyMCPSDK Chat Lab interface with the Unreal capture and mutation
+permission controls. The workspace was introduced on `CPPMCP`.
 
 ## Reused interface
 
@@ -10,18 +10,18 @@ Providers/Logs/Help templates, `ChatPanel`, attachment image viewer, thumbnail c
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The current SDK revision is `791d4d7d7680213b282ec8529d248a10f8494d77` (version 0.7.0).
+The current SDK revision is `34d4bcae126bc83d1a2925b5047dac36e3d09d92` (version 0.7.1).
 `Resources/Native/Versions.json` records that revision and SHA-256 hashes of the actual UI sources.
-See [CyMCPSDK 0.7.0 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
+See [CyMCPSDK 0.7.1 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
 The source include deliberately makes compilation fail if an incompatible SDK application API changes;
 it does not fall back to the retired simplified interface. A reusable public SDK workspace API could
 replace this application-source bridge later without redesigning its screens.
 
 The host owns the ImGui context, input, Slate rendering and texture lifetime. Two compile-time adapters
-bind the SDK controller to the existing authenticated Unreal registry and bind its example command
+bind the SDK controller to the existing Unreal registry and bind its example command
 domain to real Unreal operations. The example counter is not instantiated. Its field labels identify
 the registered Unreal operations, project editing and registered mutation permissions. The SDK MCP
-details toggle reveals this editor's existing endpoint; it does not create a second server.
+toggle stops or starts the listener. Stop it before switching the token requirement, then start it again.
 
 The standalone SDK Win32 entry point is never invoked. Slate supplies the actual window; SDK dialogs
 use an owned message-only HWND. SDK drag/drop and window-user-data operations are delegated to the

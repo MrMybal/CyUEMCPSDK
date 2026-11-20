@@ -1,6 +1,6 @@
 # Licensing and redistribution
 
-**0.2.3:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
+**0.7.2:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
 including the complete SDK Chat Lab interface and CyUI DocumentIO/miniz. The custom 0.2.1 preview
 implementation and Assimp dependency have been retired.
 The optional engine-Python bridge consumes the installed Unreal API; no engine Python binaries or
@@ -52,6 +52,10 @@ Include LICENCES in source/binary/Fab packages: adapt existing packaging rules,
 RuntimeDependencies as NonUFS where needed, and Config/FilterPlugin.ini for
 BuildPlugin. Inspect the actual delivered archive; a source-only folder is insufficient.
 Follow the reference Build.ps1/Install.ps1 copies and FilterPlugin.ini rules.
+The [Fab staging script](Fab.md) uses underscore filenames in the submission ZIP. The
+distributed `LICENCES/CyUEMCPSDK_MIT.txt` has the same bytes as the original SDK notice.
+The [Fab rights evidence guide](Fab.md#provide-evidence-of-redistribution-rights)
+includes a rights holder declaration for the publisher's submission records.
 
 ## Source repositories
 

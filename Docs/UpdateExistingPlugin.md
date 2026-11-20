@@ -1,8 +1,19 @@
 # Mettre à jour un plugin Unreal déjà intégré
 
-Ce guide concerne une migration, pas une première intégration. Référence actuelle :
-CyUEMCPSDK 0.1.8. Lire la version réellement présente dans README.md et les fichiers
-.uplugin au moment de l'intervention. Adapter au plugin cible ; ne pas repartir de zéro.
+Pour migrer vers la version native actuelle, suivre [NativeEditorModule.md](NativeEditorModule.md)
+et [CPPMCPMigration.md](CPPMCPMigration.md). Commencer par la sauvegarde de la section 1
+et préserver les fonctions métier du plugin cible. Remplacer l'ancienne intégration par le module
+Editor préfixé, avec le Chat Lab CyMCPSDK/CyUI et MCP HTTP local en profil Free par défaut. Retirer l'environnement
+Python, le compagnon et l'installateur utilisés uniquement par CyToolsCore. Conserver les scripts
+métier compatibles avec le Python d'Unreal et décrire leurs dépendances.
+
+Pour chaque version Unreal publiée, appliquer [les contrôles du package Fab](Fab.md) au plugin
+final. La DLL indépendante d'Unreal se trouve sous `Source/ThirdParty`. Le ZIP distribué contient
+les sources Unreal et les notices, sans `.exe` ni `.msi`.
+
+Les conventions des sections suivantes sur CyToolsCore, le runtime Python et son interface
+documentent l'intégration historique 0.1.8. Pour les services, l'assistant et les transports,
+les guides natifs ci-dessus définissent la cible de migration.
 
 ## 1. Sauvegarder avant toute modification
 

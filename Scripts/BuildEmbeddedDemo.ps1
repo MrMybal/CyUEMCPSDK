@@ -15,6 +15,10 @@ foreach($Pair in @(@('NativeAlpha','AlphaAI'),@('NativeBeta','BetaAI'))){
  if(Test-Path -LiteralPath $Manifest){
   $Existing=Get-Content -LiteralPath $Manifest -Raw | ConvertFrom-Json
   foreach($Entry in $Existing.files.PSObject.Properties){if((Get-FileHash -LiteralPath "$Plugin/Source/$Module/$($Entry.Name)").Hash.ToLowerInvariant() -ne $Entry.Value){throw "Existing fixture source changed; review it before reuse: $Module/$($Entry.Name)"}}
+  $Resources=Split-Path $Manifest -Parent
+  $LegacyRelay=Join-Path $Resources "Native/Win64/$($Pair[1])MCPRelay.exe"
+  if(Test-Path -LiteralPath $LegacyRelay -PathType Leaf){Remove-Item -LiteralPath $LegacyRelay -Force}
+  Copy-Item -LiteralPath "$PSScriptRoot/WriteMCPConfig.ps1" -Destination $Resources -Force
   Write-Output "Reusing existing $Module fixture. Generated modules require a reviewed source update when the SDK changes."
  } else { & "$PSScriptRoot/EmbedEditor.ps1" -PluginPath $Plugin -Prefix $Pair[1] }
 }

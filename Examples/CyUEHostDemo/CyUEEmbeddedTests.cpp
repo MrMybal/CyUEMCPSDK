@@ -26,8 +26,9 @@ bool FCyEmbeddedCopies::RunTest(const FString&) {
     TestNotEqual(TEXT("Connection files do not collide"), FAlphaAIBridgeModule::Get().GetConnectionFile(), FBetaAIBridgeModule::Get().GetConnectionFile());
     auto InfoA = AlphaAIJson::Parse(A->Call(TEXT("{\"action\":\"info\"}")));
     auto InfoB = BetaAIJson::Parse(B->Call(TEXT("{\"action\":\"info\"}")));
-    TestNotEqual(TEXT("Different authenticated endpoints"), InfoA->GetStringField(TEXT("url")), InfoB->GetStringField(TEXT("url")));
-    TestTrue(TEXT("Different endpoint credentials"), InfoA->GetStringField(TEXT("token")) != InfoB->GetStringField(TEXT("token")));
+    TestNotEqual(TEXT("Different local endpoints"), InfoA->GetStringField(TEXT("url")), InfoB->GetStringField(TEXT("url")));
+    if (InfoA->GetBoolField(TEXT("require_token")) && InfoB->GetBoolField(TEXT("require_token")))
+        TestNotEqual(TEXT("Different endpoint credentials"), InfoA->GetStringField(TEXT("token")), InfoB->GetStringField(TEXT("token")));
     auto& RA = FAlphaAIMCPCoreModule::Get().Registry; auto& RB = FBetaAIMCPCoreModule::Get().Registry;
     auto Descriptor = MakeShared<FJsonObject>(); Descriptor->SetStringField(TEXT("id"), TEXT("fixture_identity"));
     Descriptor->SetObjectField(TEXT("inputSchema"), AlphaAIJson::Parse(TEXT("{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")));

@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "FileHelpers.h"
 #include "LevelUtils.h"
+#include "Runtime/Launch/Resources/Version.h"
 #include "ScopedTransaction.h"
 #include "UObject/UnrealType.h"
 #include "UObject/UObjectHash.h"
@@ -31,7 +32,15 @@ TArray<FString> Unsaved(UWorld* W) {
         // Deleted, never-saved transient actors leave package objects in the Undo buffer.
         // A dirty package on disk still represents a deletion that must be saved.
         bool Relevant = FPackageName::DoesPackageExist(External->GetName());
-        if (!Relevant) { TArray<UObject*> Objects; GetObjectsWithPackage(External, Objects, true); for (auto* O : Objects) if (IsValid(O)) { auto* A = Cast<AActor>(O); if (!A) A = O->GetTypedOuter<AActor>(); if (A ? IsValid(A) && A->GetWorld() == W : O->GetWorld() == W) { Relevant = true; break; } } }
+        if (!Relevant) {
+            TArray<UObject*> Objects;
+            GetObjectsWithPackage(External, Objects);
+            for (auto* O : Objects) if (IsValid(O)) {
+                auto* A = Cast<AActor>(O);
+                if (!A) A = O->GetTypedOuter<AActor>();
+                if (A ? IsValid(A) && A->GetWorld() == W : O->GetWorld() == W) { Relevant = true; break; }
+            }
+        }
         if (Relevant) Packages.Add(External);
     } }
     TArray<FString> Result; for (auto* P : Packages) if (P->IsDirty()) Result.Add(P->GetName()); Result.Sort(); return Result;
@@ -123,7 +132,18 @@ FCyUEResult PropertyEdit(const FCyUEContext&, const FObject& P) {
     else if (Text || Name) { if (V->Type != EJson::String || V->AsString().Len() > 4096) return Fail(TEXT("Expected string <=4096 characters.")); }
     else if (Reference && !Property->HasAnyPropertyFlags(CPF_InstancedReference)) { if (V->Type != EJson::Null) { if (V->Type == EJson::String) Asset = Load(V->AsString()); if (!Asset || !Asset->IsAsset() || !Asset->IsA(Reference->PropertyClass)) return Fail(TEXT("Expected null or an asset object path of the property's declared class.")); } }
     else return Fail(TEXT("This property needs a typed editor tool; containers, enums, structs and instanced objects are refused."));
-    if (Number && Number->IsInteger()) { const double N = V->AsNumber(); const bool Unsigned = CastField<FByteProperty>(Property) || CastField<FUInt16Property>(Property) || CastField<FUInt32Property>(Property) || CastField<FUInt64Property>(Property); const int32 Bits = Property->ElementSize * 8; const double Min = Unsigned ? 0. : Bits == 8 ? -128. : Bits == 16 ? -32768. : double(MIN_int32); const double Max = Bits == 8 ? (Unsigned ? 255. : 127.) : Bits == 16 ? (Unsigned ? 65535. : 32767.) : double(MAX_int32); if (N < Min || N > Max) return Fail(TEXT("Value cannot be represented by this integer property.")); }
+    if (Number && Number->IsInteger()) {
+        const double N = V->AsNumber();
+        const bool Unsigned = CastField<FByteProperty>(Property) || CastField<FUInt16Property>(Property) || CastField<FUInt32Property>(Property) || CastField<FUInt64Property>(Property);
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5)
+        const int32 Bits = Property->GetElementSize() * 8;
+#else
+        const int32 Bits = Property->ElementSize * 8;
+#endif
+        const double Min = Unsigned ? 0. : Bits == 8 ? -128. : Bits == 16 ? -32768. : double(MIN_int32);
+        const double Max = Bits == 8 ? (Unsigned ? 255. : 127.) : Bits == 16 ? (Unsigned ? 65535. : 32767.) : double(MAX_int32);
+        if (N < Min || N > Max) return Fail(TEXT("Value cannot be represented by this integer property."));
+    }
     FScopedTransaction Transaction(NSLOCTEXT("CyUE", "SetProperty", "Set editor property via MCP")); A->Modify(); O->Modify(); O->PreEditChange(Property); void* Data = Property->ContainerPtrToValuePtr<void>(O);
     if (Number && !Number->IsEnum()) { if (Number->IsInteger()) Number->SetIntPropertyValue(Data, static_cast<int64>(V->AsNumber())); else Number->SetFloatingPointPropertyValue(Data, V->AsNumber()); }
     else if (Boolean) Boolean->SetPropertyValue(Data, V->AsBool()); else if (Text) Text->SetPropertyValue(Data, V->AsString()); else if (Name) Name->SetPropertyValue(Data, *V->AsString()); else Reference->SetObjectPropertyValue(Data, Asset);

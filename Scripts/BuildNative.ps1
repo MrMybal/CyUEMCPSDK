@@ -5,13 +5,16 @@ param(
 )
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/PluginResources.ps1"
 $CMake=(Get-Command cmake -ErrorAction SilentlyContinue).Source
 if (!$CMake) { $CMake='C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe' }
 if (!(Test-Path -LiteralPath $CMake)) { throw 'Install CMake 3.24+ or the Visual Studio CMake component.' }
 $SDKRoot=(Resolve-Path -LiteralPath $SDKRoot).Path
 $CyUIRoot=(Resolve-Path -LiteralPath $CyUIRoot).Path
 $NativeResources=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Native'
+$ThirdParty=Join-Path $Root 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64'
 $VersionFile=Join-Path $NativeResources 'Versions.json'
+$IntegrationVersion=(Get-Content -LiteralPath "$Root/Plugins/CyUEMCPSDK/CyUEMCPSDK.uplugin" -Raw | ConvertFrom-Json).VersionName
 if(!$SDKRevision){$SDKRevision=(Get-Content -LiteralPath $VersionFile -Raw | ConvertFrom-Json).sdk_commit}
 $SDKGit=@('-C',$SDKRoot,'-c',"safe.directory=$($SDKRoot.Replace('\','/'))")
 function Get-SdkHead {
@@ -52,17 +55,21 @@ foreach($Entry in @(@('nlohmann/LICENSE.MIT','nlohmann-json-MIT.txt'),@('httplib
  Copy-Item -LiteralPath (Join-Path "$SDKRoot/third_party" $Entry[0]) -Destination (Join-Path $Notices $Entry[1]) -Force
 }
 Copy-Item -LiteralPath "$CyUIRoot/third_party/miniz/LICENSE" -Destination "$Notices/Miniz.txt" -Force
-Copy-Item -LiteralPath "$SDKRoot/Documentation" -Destination "$Root/Plugins/CyUEMCPSDK/Resources/Native/Win64" -Recurse -Force
+Copy-PluginResources "$SDKRoot/Documentation" "$ThirdParty/Documentation"
 $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-[ordered]@{ui_sources=$UIHashes;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
-Write-Output 'Native CyMCPSDK/CyUI runtime and notices staged. No Python/CEF installation is required.'
-if(Test-Path -LiteralPath "$Build/$Configuration/CyUEEditorCheck.exe"){
- New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
- foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){Copy-Item -LiteralPath "$Build/$Configuration/$Tool" -Destination "$Root/Reports/Tools/$Tool" -Force}
+[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
+New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
+foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){
+ if(Test-Path -LiteralPath "$Build/$Configuration/$Tool"){
+  Copy-Item -LiteralPath "$Build/$Configuration/$Tool" -Destination "$Root/Reports/Tools/$Tool" -Force
+ }
 }
+$LegacyRelay=Join-Path $NativeResources 'Win64/CyUEMCPRelay.exe'
+if(Test-Path -LiteralPath $LegacyRelay -PathType Leaf){Remove-Item -LiteralPath $LegacyRelay -Force}
+Write-Output 'Native runtime and notices staged. Developer executables are under Reports/Tools.'
 } finally {
  if(!$KeepBuildFiles -and (Test-Path -LiteralPath $Build)){
   $Resolved=(Resolve-Path -LiteralPath $Build).Path

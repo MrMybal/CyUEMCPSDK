@@ -1,0 +1,37 @@
+RIGHTS HOLDER DECLARATION AND REDISTRIBUTION AUTHORIZATION
+
+To the Fab Review Team
+
+I, [signer's legal name], am the copyright holder or authorized representative
+of [rights holder's legal name or entity]. The name Cyberalien appearing in the
+MIT copyright notices of CyUEMCPSDK, CyMCPSDK and CyUI identifies that rights
+holder for the original portions covered by this declaration.
+
+This declaration covers [plugin name and release], Fab listing [ID or URL],
+submitted by [publisher's legal name or entity] under the Fab publisher profile
+[profile name or URL]. The component versions or source revisions in this
+submission are listed below.
+
+I confirm that the named publisher has permission to use, copy, modify and
+incorporate the original portions of these components that I control or am
+authorized to license, and to commercially redistribute them through Fab in
+source or compiled form as part of the named plugin. The publisher may authorize
+Epic Games and its marketplace operators to review, host and distribute the
+plugin through Fab under the Fab Distribution Agreement. I give this permission
+on behalf of the rights holder, with the applicable copyright and MIT license
+notices retained. Bundled third-party components are governed by their own
+licenses and notices, supplied separately with the submission evidence.
+
+Components included in this release
+
+- CyUEMCPSDK [version and commit, or packaged source revision]
+- CyMCPSDK [version and commit from the packaged Versions.json]
+- CyUI [version and source revision used for the native build]
+
+Evidence accompanying this declaration includes the component LICENSE records
+and the notices distributed with the plugin.
+
+Signer [legal name and role]
+Contact [publisher business email]
+Date [YYYY-MM-DD]
+Signature [sign here]

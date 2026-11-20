@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$Project,[ValidateSet('4.27','5.0','5.1','5.2','5.3','5.4','5.5','5.6','5.7','5.8')][string]$Version='5.3',[string]$BuildRoot=(Join-Path $PSScriptRoot '../Builds/UE5.3'))
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+. "$PSScriptRoot/PluginResources.ps1"
 $ProjectFile=Get-Item -LiteralPath $Project
 if($ProjectFile.Extension -ne '.uproject'){throw 'Project must be an existing .uproject file'}
 $BuildRecord=Join-Path $BuildRoot 'BuildValidation.json'
@@ -9,8 +10,9 @@ if(!$Record -or $Record.engine -ne $Version){throw "Build UE $Version in the sin
 $Native=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Native'
 $Pin=Get-Content -LiteralPath "$Native/Versions.json" -Raw | ConvertFrom-Json
 if($Pin.sdk_commit -ne $Record.sdk_commit){throw 'Rebuild Unreal with the current CyMCPSDK revision before installing it.'}
-foreach($File in @('CyUEModel.dll','CyUEMCPRelay.exe')){
- if((Get-FileHash -LiteralPath "$Native/Win64/$File").Hash -ne $Record.native_files.$File){throw "Native dependency changed since the Unreal build: $File"}
+$Model=Join-Path $Root 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll'
+if((Get-FileHash -LiteralPath $Model).Hash -ne $Record.native_files.'CyUEModel.dll'){
+ throw 'CyUEModel.dll changed since the Unreal build.'
 }
 $Destination=Join-Path $ProjectFile.Directory.FullName 'Plugins'
 foreach($Name in @('CyUEMCPSDK','CyUEMCP')){
@@ -29,7 +31,7 @@ foreach($Name in @('CyUEMCPSDK','CyUEMCP')){
  Copy-Item -LiteralPath "$Root\Plugins\$Name\LICENSE" -Destination $Target
  Copy-Item -LiteralPath "$Root\Plugins\$Name\LICENCES" -Destination $Target -Recurse
  if(Test-Path "$Root\Plugins\$Name\Config"){Copy-Item -LiteralPath "$Root\Plugins\$Name\Config" -Destination $Target -Recurse}
- if(Test-Path "$Root\Plugins\$Name\Resources"){Copy-Item -LiteralPath "$Root\Plugins\$Name\Resources" -Destination $Target -Recurse}
+ if(Test-Path "$Root\Plugins\$Name\Resources"){Copy-PluginResources "$Root/Plugins/$Name/Resources" "$Target/Resources"}
  Copy-Item -LiteralPath "$Root\Plugins\$Name\Source" -Destination $Target -Recurse
  Copy-Item -LiteralPath "$BuildRoot/Plugins/$Name/Binaries" -Destination $Target -Recurse
 }

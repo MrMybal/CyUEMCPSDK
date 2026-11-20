@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
         for (int n = 3; n < argc; ++n) { const std::string arg = argv[n]; if (arg == "--python") python = true; else if (arg.starts_with("--blueprint=")) blueprint = arg.substr(12); else if (arg.starts_with("--niagara=")) niagara = arg.substr(10); else relay_path = arg; }
         std::ifstream file(std::filesystem::u8path(argv[1]), std::ios::binary);
         auto info = parse_json(std::string(std::istreambuf_iterator<char>(file), {}));
-        McpClient client(info.at("url"), info.at("token")); client.connect();
+        McpClient client(info.at("url"), info.value("token", std::string())); client.connect();
         const auto context = checked(client, "ue_get_context", Json::object());
         checked(client, "ue_list_selection", Json::object());
         if (!client.call_tool("ue_get_context", {{"unexpected", true}}).value("isError", false)) throw Error("CheckFailed", "Schema rejection failed");
