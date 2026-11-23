@@ -1,7 +1,8 @@
 param(
  [string]$SDKRoot=(Join-Path $PSScriptRoot '../../CyMCPSDK'),
  [string]$CyUIRoot=(Join-Path $PSScriptRoot '../../CyImgui_Interface'),
- [string]$Configuration='Release', [string]$SDKRevision, [switch]$SkipTests, [switch]$KeepBuildFiles
+ [string]$Configuration='Release', [string]$SDKRevision, [string]$CyUIRevision,
+ [switch]$SkipTests, [switch]$KeepBuildFiles
 )
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
@@ -15,19 +16,25 @@ $NativeResources=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Native'
 $ThirdParty=Join-Path $Root 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64'
 $VersionFile=Join-Path $NativeResources 'Versions.json'
 $IntegrationVersion=(Get-Content -LiteralPath "$Root/Plugins/CyUEMCPSDK/CyUEMCPSDK.uplugin" -Raw | ConvertFrom-Json).VersionName
-if(!$SDKRevision){$SDKRevision=(Get-Content -LiteralPath $VersionFile -Raw | ConvertFrom-Json).sdk_commit}
-$SDKGit=@('-C',$SDKRoot,'-c',"safe.directory=$($SDKRoot.Replace('\','/'))")
-function Get-SdkHead {
- $Commit=& git @SDKGit rev-parse HEAD
- if($LASTEXITCODE){throw 'Cannot identify upstream SDK revision'}
- $Changes=& git @SDKGit status --porcelain
- if($LASTEXITCODE -or $Changes){throw 'Build from a clean CyMCPSDK checkout to identify the revision in the binary.'}
+$Pin=Get-Content -LiteralPath $VersionFile -Raw | ConvertFrom-Json
+if(!$SDKRevision){$SDKRevision=$Pin.sdk_commit}
+if(!$CyUIRevision){$CyUIRevision=$Pin.cyui_commit}
+function Get-CleanHead([string]$SourcePath){
+ $GitArgs=@('-C',$SourcePath,'-c',"safe.directory=$($SourcePath.Replace('\','/'))",'--no-optional-locks')
+ $Commit=& git @GitArgs rev-parse HEAD
+ if($LASTEXITCODE){throw "Cannot identify the revision at $SourcePath"}
+ $Changes=& git @GitArgs status --porcelain
+ if($LASTEXITCODE -or $Changes){throw "Build from clean upstream sources to identify the compiled revision: $SourcePath"}
  return $Commit
 }
-$SDKCommit=Get-SdkHead
+$SDKCommit=Get-CleanHead $SDKRoot
 if($SDKRevision -notmatch '^[a-f0-9]{40}$' -or $SDKCommit -ne $SDKRevision){throw "CyMCPSDK checkout at $SDKCommit, expected full revision $SDKRevision."}
+$CyUICommit=Get-CleanHead $CyUIRoot
+if($CyUIRevision -notmatch '^[a-f0-9]{40}$' -or $CyUICommit -ne $CyUIRevision){throw "CyUI checkout at $CyUICommit, expected full revision $CyUIRevision."}
 $SDKVersion=[regex]::Match((Get-Content -LiteralPath "$SDKRoot/CMakeLists.txt" -Raw),'project\(CyMCPSDK VERSION ([\d.]+)').Groups[1].Value
 if(!$SDKVersion){throw 'Cannot identify upstream SDK version'}
+$CyUIVersion=[regex]::Match((Get-Content -LiteralPath "$CyUIRoot/CMakeLists.txt" -Raw),'project\(CyUI VERSION ([\d.]+)').Groups[1].Value
+if(!$CyUIVersion){throw 'Cannot identify upstream CyUI version'}
 $Build=Join-Path $Root 'Builds/Native'
 try {
 $Testing=if($SkipTests){'OFF'}else{'ON'}
@@ -39,7 +46,9 @@ if (!$SkipTests) {
  & (Join-Path (Split-Path $CMake) 'ctest.exe') --test-dir $Build -C $Configuration --output-on-failure
  if($LASTEXITCODE){throw 'Native tests failed'}
 }
-if((Get-SdkHead) -ne $SDKCommit){throw 'CyMCPSDK revision changed during compilation'}
+if((Get-CleanHead $SDKRoot) -ne $SDKCommit -or (Get-CleanHead $CyUIRoot) -ne $CyUICommit){
+ throw 'An upstream source revision changed during compilation.'
+}
 & $CMake --install $Build --config $Configuration --prefix "$Root/Plugins/CyUEMCPSDK" --component Native
 if($LASTEXITCODE){throw 'Native staging failed'}
 $Catalogue=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Connectors/providers.json'
@@ -60,7 +69,7 @@ $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
+[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
 New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
 foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){
  if(Test-Path -LiteralPath "$Build/$Configuration/$Tool"){

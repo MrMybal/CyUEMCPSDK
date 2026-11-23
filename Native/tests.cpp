@@ -159,6 +159,9 @@ int main(int argc, char** argv) {
         view(a, {{"action", "settings"}, {"page", 1}});
         for (int n = 0; n < 3; ++n) cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
         require(view(a, {{"action", "state"}}).at("page") == 1, "Actual SDK provider workspace renders");
+        view(a, {{"action", "settings"}, {"page", 4}});
+        for (int n = 0; n < 3; ++n) cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
+        require(view(a, {{"action", "state"}}).at("page") == 4, "Actual SDK Local MCP settings render");
         view(a, {{"action", "settings"}, {"page", 2}}); cyue_view_frame(a, 1120, 760, .016f, texture, sink, &draws);
         view(a, {{"action", "settings"}, {"open", false}});
         view(a, {{"action", "attach"}, {"files", Json::array({path_utf8(fixtures / "checker.png")})}});

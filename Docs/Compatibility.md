@@ -2,6 +2,8 @@
 
 CyUEMCPSDK 0.7.2 targets **Windows x64 Editor** and uses native CyMCPSDK and CyUI components. Build and package the plugins for the target engine build ID.
 
+CyMCPSDK 0.7.3 and CyUI `14e1c6f` were retested together on UE 5.3.2. The table records the wider engine matrix for the previous SDK build. [Validation for 0.7.3](SDK070.md#cymcpsdk-073)
+
 | Engine targets | Compilation | End-to-end validation for CyMCPSDK 0.7.1 |
 |---|---|---|
 | UE 4.27, 5.2 and 5.4–5.8 | Passed locally | Compilation only for this SDK revision |
