@@ -16,7 +16,7 @@ The build reuses one validation project in `Builds/UE5.3`. The demo opens the ch
 
 ## Permissions and external access
 
-In **Providers → your provider → Permissions and app tools**, enable **AI may use Unreal tools** and start a new chat to attach the editor tools. **MCP access profile** selects the connection and write policy. Free permits registered edits. The separate **Unreal mutation permission** applies to trusted editor Python and edits under the controlled profiles. [Permissions and configuration](Docs/SDK070.md#autorisations)
+In **Providers → your provider → Permissions and app tools**, enable **AI may use Unreal tools** and start a new chat to attach the editor tools. In **Local MCP**, choose the **MCP access profile**. Free permits registered edits. The **Unreal mutation permission** in that tab applies to trusted editor Python and edits under the controlled profiles. [Permissions and configuration](Docs/SDK070.md#autorisations)
 
 Use the connection descriptor for the intended editor PID to configure MCP over loopback HTTP. **Free** is the default and needs only the URL. Token only and Protected add a session token environment variable for clients that support `${VAR}` in HTTP headers.
 

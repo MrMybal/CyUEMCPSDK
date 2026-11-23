@@ -13,11 +13,19 @@
 #include "journal.hpp"
 #include "attachments.hpp"
 #include "clipboard.hpp"
-namespace {
-struct App;
-void draw_app_tools(App& app);
-}
+#define draw_local_mcp draw_sdk_local_mcp
 #include "workspace_ui.hpp"
+#undef draw_local_mcp
+namespace chat_example {
+template<class App> void draw_local_mcp(App& app) {
+    draw_sdk_local_mcp(app);
+    if (!cyui::beginSection(cyui::trLabel("Unreal mutation permission").c_str(), false)) return;
+    bool writes = app.commands.changes_allowed();
+    if (cyui::toggleSwitch(cyui::trLabel("Allow controlled Unreal edits and trusted Python").c_str(), &writes))
+        app.commands.allow_changes(writes);
+    cyui::endSection();
+}
+}
 DWORD WINAPI CyUEWorkspaceModuleName(HMODULE module, LPWSTR path, DWORD size) {
     if (!module) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         reinterpret_cast<LPCWSTR>(&CyUEWorkspaceModuleName), &module);
@@ -42,17 +50,6 @@ LONG_PTR WINAPI CyUEWorkspaceWindowData(HWND, int, LONG_PTR) { return 0; }
 #undef GetModuleFileNameW
 #undef Commands
 #undef ChatController
-
-namespace {
-void draw_app_tools(App& app) {
-    chat_example::draw_app_tools(app);
-    if (!cyui::beginSection(cyui::trLabel("Unreal mutation permission").c_str(), false)) return;
-    bool writes = app.commands.changes_allowed();
-    if (cyui::toggleSwitch(cyui::trLabel("Allow controlled Unreal edits and trusted Python").c_str(), &writes))
-        app.commands.allow_changes(writes);
-    cyui::endSection();
-}
-}
 
 namespace cyue {
 namespace {

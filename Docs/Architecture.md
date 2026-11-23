@@ -1,6 +1,6 @@
 # CyUEMCPSDK architecture
 
-CyUEMCPSDK 0.7.2 runs the CyMCPSDK 0.7.1 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version and SDK source revision in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
+CyUEMCPSDK 0.7.2 runs the CyMCPSDK 0.7.3 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version and both upstream revisions in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
 
 ## Modules and host integration
 

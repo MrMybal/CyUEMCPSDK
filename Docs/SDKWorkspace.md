@@ -6,13 +6,13 @@ permission controls. The workspace was introduced on `CPPMCP`.
 ## Reused interface
 
 The build compiles `examples/chat_app/main.cpp` directly from the official SDK checkout. Its `App::draw`,
-Providers/Logs/Help templates, `ChatPanel`, attachment image viewer, thumbnail cache, rich clipboard
+Providers/Local MCP/Logs/Help templates, `ChatPanel`, attachment image viewer, thumbnail cache, rich clipboard
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The current SDK revision is `34d4bcae126bc83d1a2925b5047dac36e3d09d92` (version 0.7.1).
-`Resources/Native/Versions.json` records that revision and SHA-256 hashes of the actual UI sources.
-See [CyMCPSDK 0.7.1 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
+The current SDK revision is `34b423a2bb6f3fa80b0b10309eb452cd80aa181e` (version 0.7.3).
+`Resources/Native/Versions.json` records both upstream revisions and SHA-256 hashes of the actual UI sources.
+See [CyMCPSDK 0.7.3 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
 The source include deliberately makes compilation fail if an incompatible SDK application API changes;
 it does not fall back to the retired simplified interface. A reusable public SDK workspace API could
 replace this application-source bridge later without redesigning its screens.

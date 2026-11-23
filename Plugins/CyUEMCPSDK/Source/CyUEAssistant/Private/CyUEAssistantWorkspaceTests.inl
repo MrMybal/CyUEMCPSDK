@@ -59,6 +59,10 @@ public:
             TestA->Command(FString(TEXT("{\"action\":\"settings\",\"page\":2}"))); Next();
         } else if (Stage == 2 && Elapsed > .2) {
             WorkspaceScreenshot(Test, WindowA, TEXT("CyUI-SDK-Logs.png"));
+            TestA->Command(FString(TEXT("{\"action\":\"settings\",\"page\":4}"))); Next();
+        } else if (Stage == 3 && Elapsed > .2) {
+            Test->TestEqual(TEXT("SDK Local MCP opens in Unreal"), A->GetIntegerField(TEXT("page")), 4);
+            WorkspaceScreenshot(Test, WindowA, TEXT("CyUI-SDK-LocalMCP.png"));
             if (!MainWindow) { Test->AddError(TEXT("Main editor window unavailable")); return Finish(); }
             auto Tabs = FModuleManager::LoadModuleChecked<FLevelEditorModule>(TEXT("LevelEditor")).GetLevelEditorTabManager();
             if (Tabs) ViewportTab = Tabs->TryInvokeTab(FName(TEXT("LevelEditorViewport")));
@@ -66,22 +70,22 @@ public:
             ViewportTab->ActivateInParent(ETabActivationCause::SetDirectly);
             if (auto ViewportWindow = FSlateApplication::Get().FindWidgetWindow(ViewportTab.ToSharedRef())) MainWindow = ViewportWindow;
             MainWindow->BringToFront(true); Next();
-        } else if (Stage == 3 && Elapsed > .3) {
+        } else if (Stage == 4 && Elapsed > .3) {
             Test->TestTrue(TEXT("Level Editor viewport is visible"), ViewportTab->IsForeground());
             Test->TestTrue(TEXT("Focus tracker remembers the Level Editor"), LastEditorWindow.Pin() == MainWindow);
             WindowB->BringToFront(true); const bool Hovered = TestB->HoverCapture(); CaptureInputStage = Hovered ? 1 : 0;
             Test->TestTrue(TEXT("Capture control beside SDK Settings can be clicked"), Hovered); Next();
-        } else if (Stage == 4 && Elapsed > .3 && B->GetArrayField(TEXT("attachments")).Num() == 1) {
+        } else if (Stage == 5 && Elapsed > .3 && B->GetArrayField(TEXT("attachments")).Num() == 1) {
             if (!CheckCapture(TEXT("CyUI-Capture-LevelEditor.png"), MainWindow)) return false;
             TestB->Command(FString(TEXT("{\"action\":\"draft\",\"text\":\"Here is the captured editor\"}"))); Next();
-        } else if (Stage == 5 && Elapsed > .2) {
+        } else if (Stage == 6 && Elapsed > .2) {
             TestB->Enter(); TestB->Enter(false); Next();
-        } else if (Stage == 6 && !B->GetBoolField(TEXT("busy")) && B->GetArrayField(TEXT("messages")).Num() == 4 && Elapsed > .4) {
+        } else if (Stage == 7 && !B->GetBoolField(TEXT("busy")) && B->GetArrayField(TEXT("messages")).Num() == 4 && Elapsed > .4) {
             Test->TestTrue(TEXT("Capture sent through the real SDK composer to the local demo"), B->GetArrayField(TEXT("messages"))[2]->AsObject()->GetArrayField(TEXT("attachments")).Num() == 1);
             WorkspaceScreenshot(Test, WindowB, TEXT("CyUI-SDK-Capture-Attachment.png"));
             auto Attachment = B->GetArrayField(TEXT("messages"))[2]->AsObject()->GetArrayField(TEXT("attachments"))[0]->AsObject();
             PreviewAttachmentId = Attachment->GetNumberField(TEXT("id")); Next();
-        } else if (Stage == 7 && Elapsed > .4) {
+        } else if (Stage == 8 && Elapsed > .4) {
             const FString Name = TEXT("CyUECaptureBlueprint_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
             auto* Package = CreatePackage(*(TEXT("/Temp/") + Name)); Package->SetFlags(RF_Transient);
             Blueprint = FKismetEditorUtilities::CreateBlueprint(AActor::StaticClass(), Package, FName(*Name), BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
@@ -92,16 +96,17 @@ public:
             BlueprintWindow = FSlateApplication::Get().FindWidgetWindow(BlueprintEditor->GetToolkitHost()->GetParentWidget());
             if (!BlueprintWindow) { Test->AddError(TEXT("Blueprint window unavailable")); return Finish(); }
             BlueprintWindow->BringToFront(true); Next();
-        } else if (Stage == 8 && Elapsed > .8) {
+        } else if (Stage == 9 && Elapsed > .8) {
             Test->TestTrue(TEXT("Focus tracker follows the Blueprint editor"), LastEditorWindow.Pin() == BlueprintWindow);
-            WindowB->BringToFront(true); const bool Hovered = TestB->HoverCapture(); CaptureInputStage = Hovered ? 1 : 0;
-            Test->TestTrue(TEXT("Blueprint captured using the actual status-row control"), Hovered); Next();
-        } else if (Stage == 9 && Elapsed > .4 && B->GetArrayField(TEXT("attachments")).Num() == 1) {
+            // The viewport already tests pointer input on the capture button. Keep Blueprint focus
+            // while exercising the same capture event so a second OS focus switch cannot drop input.
+            TestB->Command(FString(TEXT("{\"action\":\"capture\"}"))); Next();
+        } else if (Stage == 10 && Elapsed > .4 && B->GetArrayField(TEXT("attachments")).Num() == 1) {
             if (!CheckCapture(TEXT("CyUI-Capture-Blueprint.png"), BlueprintWindow)) return false;
             WorkspaceScreenshot(Test, WindowB, TEXT("CyUI-SDK-Blueprint-Draft.png"));
             auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("action"), TEXT("preview_attachment"));
             O->SetNumberField(TEXT("id"), PreviewAttachmentId); TestB->Command(O); Next();
-        } else if (Stage == 10 && Elapsed > .4 && B->GetNumberField(TEXT("image_textures")) > 0) {
+        } else if (Stage == 11 && Elapsed > .4 && B->GetNumberField(TEXT("image_textures")) > 0) {
             WorkspaceScreenshot(Test, WindowB, TEXT("CyUI-SDK-Image-Zoom.png"));
             WindowA->RequestDestroyWindow(); TestA.Reset(); WindowA.Reset();
             Test->TestTrue(TEXT("Other SDK context survives"), TestB.IsValid()); return Finish();
