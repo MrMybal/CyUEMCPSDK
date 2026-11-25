@@ -1,6 +1,8 @@
 param([Parameter(Mandatory)][string[]]$Versions,[string]$Output=(Join-Path $PSScriptRoot '../dist/CPPMCP'),[string]$BuildRoot=(Join-Path $PSScriptRoot '../Builds/UE5.3'),[switch]$KeepStage)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
+$Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+$BuildRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildRoot)
 . "$PSScriptRoot/PluginResources.ps1"
 $Names=@('CyUEMCPSDK','CyUEMCP')
 if($Versions.Count -ne 1){throw 'Build and package one engine version at a time using the single reused validation project.'}

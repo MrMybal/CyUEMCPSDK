@@ -22,5 +22,10 @@ the integration version, SDK version, exact revision and source hashes consumed 
 CyUI DocumentIO uses the original miniz dependency; see Miniz.txt.
 https://github.com/richgel999/miniz
 Direct3D 11 and WIC use installed Windows components.
+
+HTTP(S) clients use statically linked libcurl; see curl-COPYING.txt.
+https://curl.se/libcurl/
+The validated Windows build uses Schannel and Windows system libraries for TLS.
+Custom curl builds require the notices for any additional linked dependencies.
 The custom 0.2.1 Assimp/Media Foundation preview implementation has been retired;
 its historical notices remain in the 0.2.1 Git/release artifacts.

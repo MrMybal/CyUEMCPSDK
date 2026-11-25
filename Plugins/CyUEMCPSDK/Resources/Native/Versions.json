@@ -8,10 +8,13 @@
     "src/chat_controller.cpp": "45c7c1162d2c09fef2872c7163c2fe72b418c8d45de94a9f60665df8f094b24d"
   },
   "integration_version": "0.7.2",
-  "sdk_commit": "34b423a2bb6f3fa80b0b10309eb452cd80aa181e",
-  "sdk_version": "0.7.3",
+  "sdk_commit": "fd94d2ce246aa44a4efac4a2e50532dec7db97e9",
+  "sdk_version": "0.7.4",
   "cyui_commit": "14e1c6f02e4ac779c9cb12e9e83e4cc9c134cade",
   "cyui_version": "1.2.0",
+  "http_transport": "libcurl-static",
+  "curl_version": "8.23.0",
+  "curl_library_sha256": "a5e82f4bbb7c1d761b98324e944b69d498123766a2ac12e996510a8e79f8c339",
   "host_addition": "active-unreal-editor-capture",
   "interface": "upstream-chat-lab"
 }

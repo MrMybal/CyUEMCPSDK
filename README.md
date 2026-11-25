@@ -4,10 +4,10 @@ CyUEMCPSDK integrates the **CyMCPSDK C++ runtime and native CyUI Chat Lab** into
 
 ## Try the UE 5.3 demo
 
-Build with Visual Studio 2022 C++ tools, the Windows SDK and CMake 3.24 or newer. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. Adjust the paths to your checkouts and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
+Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer and a static Windows x64 libcurl CMake package. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. The current SDK is 0.7.4. Adjust the paths to your checkouts, curl and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
 
 ```powershell
-./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface
+./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
 ./Scripts/Build.ps1 -EngineRoot G:/UnrealEngine -Versions 5.3 -SkipNative
 ./Builds/UE5.3/Lancer-Demo.cmd
 ```
@@ -38,6 +38,11 @@ The native build puts the optional CLI and stdio relay in `Reports/Tools`. Plugi
 Embed the SDK as a single renamed Editor module in your plugin with `Scripts/EmbedEditor.ps1`. Each embedded instance owns its registry, connection, settings and optional reflected Unreal Python API. For an existing product, reuse its assistant entry points and register its existing operations under the owning plugin. [Editor module embedding](Docs/NativeEditorModule.md) · [Existing project integration](Docs/ProjectIntegration.md) · [Embedded Unreal Python](Docs/UnrealPython.md) · [Architecture](Docs/Architecture.md)
 
 ## Compatibility and packages
+
+The assistant DLL is restricted to Windows Editor modules. Embedded products keep their own Runtime
+platforms, including Linux/Android where implemented, without linking or staging that DLL in games.
+Fab validation preserves product platform declarations and checks the selected Runtime builds.
+[Editor/Runtime isolation](Docs/EditorRuntimeIsolation.md)
 
 UE **4.27 and 5.2–5.8** passed local compilation. The chat, CLI and MCP were tested end to end on **UE 5.3.2** with a local fixture provider. UE 5.0 and 5.1 remain source targets pending local compilation. [Validation details](Docs/SDK070.md#validation-locale)
 

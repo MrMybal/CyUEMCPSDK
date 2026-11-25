@@ -1,6 +1,6 @@
 # Fab distribution for an embedded CyUEMCPSDK plugin
 
-This workflow prepares a Windows x64 Unreal Editor submission for the owning plugin. The audit uses the Fab technical requirements updated September 21, 2026, and the publisher distribution agreement. [Technical requirements](https://www.fab.com/o/technical-requirements) · [Distribution agreement](https://www.fab.com/distribution-agreement)
+This workflow prepares the owning plugin's source submission with an optional Windows x64 Editor assistant and the product's existing Runtime platforms. It preserves the product platform declarations. The audit uses the Fab technical requirements updated September 21, 2026, and the publisher distribution agreement. [Technical requirements](https://www.fab.com/o/technical-requirements) · [Distribution agreement](https://www.fab.com/distribution-agreement)
 
 ## Build and prepare the submission
 
@@ -9,7 +9,7 @@ This workflow prepares a Windows x64 Unreal Editor submission for the owning plu
 
 ~~~powershell
 ./Scripts/PackageFabPlugin.ps1 -PluginPath D:/MyProject/Plugins/MyPlugin `
-    -EngineRoot G:/UnrealEngine/UE_5.3 -ValidateOnly
+    -EngineRoot G:/UnrealEngine/UE_5.3 -TargetPlatforms Win64,Linux,Android -ValidateOnly
 ~~~
 
 3. Once Fab assigns the listing ID in the publisher portal, supply it to create the source ZIP. The script writes the engine version and Fab URL into the staged descriptor and keeps the working descriptor intact.
@@ -20,7 +20,9 @@ This workflow prepares a Windows x64 Unreal Editor submission for the owning plu
     -Output ./dist/MyPlugin-UE5.3-Fab.zip
 ~~~
 
-The script rejects executables and installers, checks the SDK manifest and copyright notices and runs `BuildPlugin -Rocket`. It checks that AutomationTool retains the DLL and the licence files, then inspects the ZIP. `-ValidateOnly` runs the same local checks and discards its ZIP. The temporary UAT host and package are removed at the end. Reuse one permanent Unreal project for runtime tests.
+`-TargetPlatforms` selects the builds to validate, without changing `SupportedTargetPlatforms` or restricting business modules. If omitted, it uses the plugin's declared platforms, or the union of finite module allow lists. Supply the parameter explicitly for unrestricted modules when the plugin has no finite platform declaration. Each requested Runtime build needs its engine platform components and Unreal toolchain installed; missing Runtime builds fail validation rather than being silently skipped. A subset run validates only that subset.
+
+The script rejects executables and installers, checks the SDK manifest and copyright notices and runs `BuildPlugin -Rocket` for the selected targets, plus the host Editor. It requires the embedded SDK module to be Editor/Win64. It checks actual game build manifests and target receipts for an accidental dependency on the SDK module/DLL, checks that AutomationTool retains the DLL and the licence files in the plugin distribution, and inspects the source ZIP. `-ValidateOnly` runs the same checks and discards its ZIP. Reports under `Reports/FabValidation-*.json` distinguish requested platforms and actual Runtime builds. The temporary UAT host and package are removed at the end. [Editor/Runtime isolation](EditorRuntimeIsolation.md)
 
 ## Requirements covered by the SDK
 

@@ -5,7 +5,7 @@ folder or Build.cs is insufficient. Scripts/EmbedEditor.ps1 prepares one complet
 the owning plugin. There is no dependency on separate CyUEMCPSDK/CyUEMCP plugins.
 
 ~~~powershell
-./Scripts/BuildNative.ps1
+./Scripts/BuildNative.ps1 -CurlRoot D:/Dependencies/curl
 ./Scripts/EmbedEditor.ps1 -PluginPath D:/MyProject/Plugins/MyPlugin -Prefix MyPluginAI
 ~~~
 
@@ -44,6 +44,33 @@ records the integration release in `sourceVersion`. The owning plugin retains it
 Each copy has its own native service, ephemeral port, access profile, registry, history/tasks,
 connection file and native UI state. Engine Python is shared, with fresh globals for each script.
 This is integration isolation, not a Python security boundary.
+
+## Windows Editor assistant and portable Runtime modules
+
+The generated module and its native DLL are restricted to **Editor/Win64**. The generator preserves
+the owning plugin's `SupportedTargetPlatforms`, existing modules, sources and plugin dependencies.
+New SDK-only engine plugin references are restricted to Editor/Win64 using compatible platform filters
+and a single target-filter key. Fab staging selects the target-key spelling for the selected engine.
+The generated build rules reject a Runtime or non-Windows dependency on this module.
+
+Keep business code in the product's Runtime module. Register wrappers and open the assistant from
+Editor code; the Editor adapter may depend on the business Runtime module. Runtime modules must not
+include the generated assistant headers or depend on its module, even for a Windows game build.
+For an existing portable product Editor module, condition its optional dependency in its Build.cs:
+
+~~~csharp
+bool WithAssistant = Target.Type == TargetType.Editor && Target.Platform == UnrealTargetPlatform.Win64;
+PrivateDefinitions.Add("MYPLUGIN_WITH_ASSISTANT=" + (WithAssistant ? "1" : "0"));
+if (WithAssistant) PrivateDependencyModuleNames.Add("MyPluginAIEditor");
+~~~
+
+Guard both generated includes and assistant calls with `#if MYPLUGIN_WITH_ASSISTANT`. On other Editor
+platforms, retain the product's existing functionality without loading the assistant. The native DLL,
+SDK resources and their `RuntimeDependencies` belong only to the Windows Editor module; they must not
+be staged in a packaged game or server. The Fab source ZIP still contains this DLL for Windows authoring.
+
+Linux/Android game targets can build the product Runtime independently. This does not add an assistant
+on Linux/Android. See [platform isolation and validation](EditorRuntimeIsolation.md).
 
 ## Connect the owning plugin
 

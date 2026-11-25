@@ -2,9 +2,14 @@
 
 CyUEMCPSDK 0.7.2 targets **Windows x64 Editor** and uses native CyMCPSDK and CyUI components. Build and package the plugins for the target engine build ID.
 
-CyMCPSDK 0.7.3 and CyUI `14e1c6f` were retested together on UE 5.3.2. The table records the wider engine matrix for the previous SDK build. [Validation for 0.7.3](SDK070.md#cymcpsdk-073)
+The Windows restriction applies to the assistant Editor module and its DLL. An embedded product keeps
+its own Runtime targets. UE 5.5.4 compiled the isolation fixture Runtime for Win64, Linux and Android in
+Development/Shipping, while its assistant compiled only for Windows Editor. The Fab validator preserves
+these product declarations. [Editor/Runtime isolation and validation](EditorRuntimeIsolation.md)
 
-| Engine targets | Compilation | End-to-end validation for CyMCPSDK 0.7.1 |
+CyMCPSDK 0.7.4 and CyUI `14e1c6f` were retested together on UE 5.3.2 and compiled for all eight installed engine versions on 2026-11-25. [Validation for 0.7.4](SDK070.md#cymcpsdk-074)
+
+| Engine targets | Compilation | End-to-end validation for CyMCPSDK 0.7.4 |
 |---|---|---|
 | UE 4.27, 5.2 and 5.4–5.8 | Passed locally | Compilation only for this SDK revision |
 | UE 5.3.2 | Passed locally | Chat streaming and cancellation, editor tools, CLI and MCP in Free and Protected, and two isolated embedded modules |
@@ -17,7 +22,7 @@ The [SDK validation record](SDK070.md#validation-locale) lists the exact workflo
 Run from the repository root with the selected engine installed under `-EngineRoot`. The output path is explicit so packages can be separated by release.
 
 ```powershell
-./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface
+./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
 ./Scripts/Build.ps1 -EngineRoot G:/UnrealEngine -Versions 5.3 -SkipNative
 ./Scripts/PackageRelease.ps1 -Versions 5.3 -Output ./dist/Native
 ```

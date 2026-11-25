@@ -1,7 +1,7 @@
 param(
  [string]$SDKRoot=(Join-Path $PSScriptRoot '../../CyMCPSDK'),
  [string]$CyUIRoot=(Join-Path $PSScriptRoot '../../CyImgui_Interface'),
- [string]$Configuration='Release', [string]$SDKRevision, [string]$CyUIRevision,
+ [string]$Configuration='Release', [string]$SDKRevision, [string]$CyUIRevision, [string]$CurlRoot,
  [switch]$SkipTests, [switch]$KeepBuildFiles
 )
 $ErrorActionPreference='Stop'
@@ -12,6 +12,7 @@ if (!$CMake) { $CMake='C:/Program Files/Microsoft Visual Studio/2022/Community/C
 if (!(Test-Path -LiteralPath $CMake)) { throw 'Install CMake 3.24+ or the Visual Studio CMake component.' }
 $SDKRoot=(Resolve-Path -LiteralPath $SDKRoot).Path
 $CyUIRoot=(Resolve-Path -LiteralPath $CyUIRoot).Path
+if($CurlRoot){$CurlRoot=(Resolve-Path -LiteralPath $CurlRoot).Path}
 $NativeResources=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Native'
 $ThirdParty=Join-Path $Root 'Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64'
 $VersionFile=Join-Path $NativeResources 'Versions.json'
@@ -38,10 +39,14 @@ if(!$CyUIVersion){throw 'Cannot identify upstream CyUI version'}
 $Build=Join-Path $Root 'Builds/Native'
 try {
 $Testing=if($SkipTests){'OFF'}else{'ON'}
-& $CMake -S "$Root/Native" -B $Build -G 'Visual Studio 17 2022' -A x64 "-DCYMCP_SOURCE_DIR=$SDKRoot" "-DCYMCP_CYUI_SOURCE_DIR=$CyUIRoot" "-DBUILD_TESTING=$Testing"
+$Configure=@('-S',"$Root/Native",'-B',$Build,'-G','Visual Studio 17 2022','-A','x64',"-DCYMCP_SOURCE_DIR=$SDKRoot","-DCYMCP_CYUI_SOURCE_DIR=$CyUIRoot","-DBUILD_TESTING=$Testing")
+if($CurlRoot){$Configure+="-DCURL_ROOT=$CurlRoot"}
+& $CMake @Configure
 if($LASTEXITCODE){throw 'Native configure failed'}
 & $CMake --build $Build --config $Configuration --parallel 4
 if($LASTEXITCODE){throw 'Native compilation failed'}
+$Curl=Get-Content -LiteralPath "$Build/curl-$Configuration.json" -Raw | ConvertFrom-Json
+$CurlHash=(Get-FileHash -LiteralPath $Curl.library -Algorithm SHA256).Hash.ToLowerInvariant()
 if (!$SkipTests) {
  & (Join-Path (Split-Path $CMake) 'ctest.exe') --test-dir $Build -C $Configuration --output-on-failure
  if($LASTEXITCODE){throw 'Native tests failed'}
@@ -57,6 +62,7 @@ if($LASTEXITCODE){throw 'Provider catalogue generation failed'}
 $Notices=Join-Path $Root 'Plugins/CyUEMCPSDK/LICENCES'
 Copy-Item -LiteralPath "$SDKRoot/LICENSE" -Destination "$Notices/CyMCPSDK-MIT.txt" -Force
 Copy-Item -LiteralPath "$SDKRoot/THIRD_PARTY_NOTICES.md" -Destination "$Notices/CyMCPSDK-ThirdParty.txt" -Force
+Copy-Item -LiteralPath "$SDKRoot/third_party/curl/COPYING" -Destination "$Notices/curl-COPYING.txt" -Force
 foreach($Entry in @(@('LICENSE','CyUI-MIT.txt'),@('third_party/imgui/LICENSE.txt','DearImGui-MIT.txt'),@('third_party/md4c/LICENSE.md','MD4C-MIT.txt'),@('third_party/jetbrains-mono/OFL.txt','JetBrainsMono-OFL.txt'),@('third_party/lexilla/License.txt','Lexilla.txt'),@('third_party/scintilla/License.txt','Scintilla.txt'),@('third_party/SciTE-Properties-License.txt','SciTE-Properties.txt'))) {
  Copy-Item -LiteralPath (Join-Path $CyUIRoot $Entry[0]) -Destination (Join-Path $Notices $Entry[1]) -Force
 }
@@ -69,7 +75,7 @@ $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
+[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;http_transport='libcurl-static';curl_version=$Curl.version;curl_library_sha256=$CurlHash;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
 New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
 foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){
  if(Test-Path -LiteralPath "$Build/$Configuration/$Tool"){

@@ -1,6 +1,6 @@
 # CyUEMCPSDK architecture
 
-CyUEMCPSDK 0.7.2 runs the CyMCPSDK 0.7.3 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version and both upstream revisions in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
+CyUEMCPSDK 0.7.2 runs the CyMCPSDK 0.7.4 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version, both upstream revisions and the statically linked curl library in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
 
 ## Modules and host integration
 
@@ -28,3 +28,13 @@ Each conversation owns its provider session, transcript and working context. The
 The service stores profiles, transcripts and persistent exports under the owning integration's project `Saved` directory. Task files live in private workspaces. Finishing a task removes its workspace and preserves exports and integrated project assets. Use `ue_task_export` to retain a generated file before finishing its task. [Task ownership](CPPMCPMigration.md#external-clients-and-task-ownership)
 
 The optional Python bridge uses Unreal's embedded interpreter and exposes the same registered Editor operations. A generated module uses a distinct reflected class name per plugin. [Unreal Python bridge](UnrealPython.md)
+
+## Editor DLL and product Runtime platforms
+
+The native SDK DLL belongs exclusively to the Windows Editor modules. Reference and generated
+Editor modules declare Win64 platform filters; the portable Runtime registry does not link or stage it.
+The owning product keeps its Runtime modules and platform declarations, including Linux/Android when
+implemented by that product. New SDK engine plugin references are scoped to Editor/Win64, while
+existing product references are preserved. Fab staging preserves the product platform declarations
+and validates selected game builds independently of the Windows host Editor.
+See [Editor/Runtime isolation](EditorRuntimeIsolation.md) for dependencies, validation and limits.
