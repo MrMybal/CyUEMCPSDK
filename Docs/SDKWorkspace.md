@@ -10,9 +10,9 @@ Providers/Local MCP/Logs/Help templates, `ChatPanel`, attachment image viewer, t
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The current SDK revision is `34b423a2bb6f3fa80b0b10309eb452cd80aa181e` (version 0.7.3).
+The current SDK revision is `fd94d2ce246aa44a4efac4a2e50532dec7db97e9` (version 0.7.4).
 `Resources/Native/Versions.json` records both upstream revisions and SHA-256 hashes of the actual UI sources.
-See [CyMCPSDK 0.7.3 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
+See [CyMCPSDK 0.7.4 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
 The source include deliberately makes compilation fail if an incompatible SDK application API changes;
 it does not fall back to the retired simplified interface. A reusable public SDK workspace API could
 replace this application-source bridge later without redesigning its screens.
@@ -66,7 +66,7 @@ connection or a local demo does not establish that a configured model accepts re
 ## Manual project
 
 ```powershell
-./Scripts/BuildNative.ps1
+./Scripts/BuildNative.ps1 -CurlRoot D:/Dependencies/curl
 ./Scripts/Build.ps1 -EngineRoot G:/UnrealEngine -Versions 5.3 -SkipNative
 ./Builds/UE5.3/Lancer-Demo.cmd
 ```

@@ -10,13 +10,18 @@
   "Plugins": [
     {
       "Name": "CyUEMCPSDK",
-      "Enabled": true
+      "Enabled": true,
+      "PlatformAllowList": ["Win64"],
+      "WhitelistPlatforms": ["Win64"],
+      "WhitelistTargets": ["Editor"]
     }
   ],
   "Modules": [
     {
       "Name": "CyUEMCP",
       "Type": "Editor",
+      "PlatformAllowList": ["Win64"],
+      "WhitelistPlatforms": ["Win64"],
       "LoadingPhase": "PostEngineInit"
     }
   ],

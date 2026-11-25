@@ -14,7 +14,7 @@ CyMCPSDK C++ implementation and its existing native CyUI chat interface. This su
 Use Visual Studio 2022 C++ tools, Windows SDK and CMake 3.24+:
 
 ```powershell
-./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface
+./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
 ./Scripts/Build.ps1 -EngineRoot G:/UnrealEngine -Versions 5.3 -SkipNative
 ./Scripts/Install.ps1 -Project D:/MyProject/MyProject.uproject -Version 5.3
 ```
@@ -108,7 +108,7 @@ inputs, existing model weights and exported results are never deleted by task cl
 
 Distribute root `LICENCES` with complete SDK, CyMCPSDK, CyUI and applicable third-party texts.
 `BuildNative.ps1` copies the actual upstream notices for Dear ImGui, MD4C, JSON, cpp-httplib, PicoSHA2,
-Lexilla/Scintilla/SciTE, Miniz and JetBrains Mono.
+Lexilla/Scintilla/SciTE, Miniz, JetBrains Mono and statically linked libcurl.
 Preserve the target plugin's own license. No Cy3DView application code is used.
 Upstreams: https://github.com/MrMybal/CyMCPSDK and https://github.com/MrMybal/CyUI.
 The SDK remains MIT, Copyright (c) 2026 Cyberalien.

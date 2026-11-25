@@ -11,12 +11,13 @@ public class CyUEMCPBridge : ModuleRules {
   bool HasEnginePython=System.IO.File.Exists(System.IO.Path.Combine(EngineDirectory,"Plugins/Experimental/PythonScriptPlugin/Source/PythonScriptPlugin/Public/IPythonScriptPlugin.h"));
   PrivateDefinitions.Add("CYUE_WITH_ENGINE_PYTHON="+(HasEnginePython?"1":"0"));
   if(HasEnginePython) { PrivateIncludePathModuleNames.Add("PythonScriptPlugin"); DynamicallyLoadedModuleNames.Add("PythonScriptPlugin"); }
-  bool HasNiagara=System.IO.File.Exists(System.IO.Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && !System.Linq.Enumerable.Contains(Target.DisablePlugins,"Niagara");
-  if(Target.ProjectFile!=null && System.IO.File.Exists(Target.ProjectFile.FullName)) HasNiagara &= !System.Text.RegularExpressions.Regex.IsMatch(System.IO.File.ReadAllText(Target.ProjectFile.FullName),@"\{(?=[^{}]*""Name""\s*:\s*""Niagara"")(?=[^{}]*""Enabled""\s*:\s*false)[^{}]*\}");
+  bool HasNiagara=System.IO.File.Exists(System.IO.Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && EditorPluginSelected(Target,"Niagara","FX/Niagara");
   PrivateDefinitions.Add("CYUE_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene","AssetTools"});
-  string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK/Win64/CyUEModel.dll"));
-  RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
+  if(Target.Type==TargetType.Editor && Target.Platform==UnrealTargetPlatform.Win64) {
+   string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK/Win64/CyUEModel.dll"));
+   RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
+  }
  }
 
  // BEGIN SPECIALIZED EDITOR BUILD RULES

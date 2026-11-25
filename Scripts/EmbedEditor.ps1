@@ -128,6 +128,8 @@ using UnrealBuildTool;
 using System.IO;
 public class $ModuleName : ModuleRules {
  public $ModuleName(ReadOnlyTargetRules Target) : base(Target) {
+  if(Target.Type!=TargetType.Editor || Target.Platform!=UnrealTargetPlatform.Win64)
+   throw new BuildException("$ModuleName is an optional Windows Editor module. Runtime modules must not depend on it.");
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity=false;
   PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine","Json"});
   PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","KismetCompiler","BlueprintGraph","MainFrame","LevelEditor"});
@@ -139,8 +141,7 @@ public class $ModuleName : ModuleRules {
   bool HasPython=File.Exists(Path.Combine(EngineDirectory,"Plugins/Experimental/PythonScriptPlugin/Source/PythonScriptPlugin/Public/IPythonScriptPlugin.h"));
   PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_ENGINE_PYTHON="+(HasPython?"1":"0"));
   if(HasPython) {PrivateIncludePathModuleNames.Add("PythonScriptPlugin"); DynamicallyLoadedModuleNames.Add("PythonScriptPlugin");}
-  bool HasNiagara=File.Exists(Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && !System.Linq.Enumerable.Contains(Target.DisablePlugins,"Niagara");
-  if(Target.ProjectFile!=null && File.Exists(Target.ProjectFile.FullName)) HasNiagara &= !System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(Target.ProjectFile.FullName),@"\{(?=[^{}]*""Name""\s*:\s*""Niagara"")(?=[^{}]*""Enabled""\s*:\s*false)[^{}]*\}");
+  bool HasNiagara=File.Exists(Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && EditorPluginSelected(Target,"Niagara","FX/Niagara");
   PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene"});
   string Resources=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../Resources/$($Prefix)SDK"));
@@ -171,13 +172,15 @@ foreach($Notice in Get-ChildItem -LiteralPath "$Stage/LICENCES" -File){
 foreach($File in Get-ChildItem -LiteralPath "$Stage/Module" -File -Recurse){$Hashes[$File.FullName.Substring(("$Stage/Module/").Length)]=(Get-FileHash -LiteralPath $File.FullName).Hash.ToLowerInvariant()}
 $NativeRelative="Source/ThirdParty/${Prefix}SDK/Win64/${Prefix}Model.dll"
 $NativeHash=(Get-FileHash -LiteralPath "$Stage/ThirdParty/Win64/${Prefix}Model.dll").Hash.ToLowerInvariant()
-@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion=$ReferenceVersion;files=$Hashes;nativeLibrary=$NativeRelative;nativeSha256=$NativeHash} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
+@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion=$ReferenceVersion;files=$Hashes;nativeLibrary=$NativeRelative;nativeSha256=$NativeHash;nativeTarget='Editor';nativePlatforms=@('Win64')} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
 $Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit';PlatformAllowList=@('Win64');WhitelistPlatforms=@('Win64')}
 if(!$Descriptor.PSObject.Properties['Plugins']){$Descriptor | Add-Member Plugins @()}
-if(!@($Descriptor.Plugins | Where-Object Name -eq 'PythonScriptPlugin').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='PythonScriptPlugin';Enabled=$true;Optional=$true}}
-if(!@($Descriptor.Plugins | Where-Object Name -eq 'Niagara').Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name='Niagara';Enabled=$true;Optional=$true}}
-foreach($FeaturePlugin in @('PCG','Metasound','ControlRig','Cascade','Avalanche','MotionDesign')){
- if(!@($Descriptor.Plugins | Where-Object Name -eq $FeaturePlugin).Count){$Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=$false;Optional=$true}}
+foreach($FeaturePlugin in @('PythonScriptPlugin','Niagara','PCG','Metasound','ControlRig','Cascade','Avalanche','MotionDesign')){
+ # Existing product references may be used at runtime; preserve their scopes and settings.
+ if(!@($Descriptor.Plugins | Where-Object Name -eq $FeaturePlugin).Count){
+  # The single legacy target key is accepted by UE4 and UE5; UE5.8 rejects duplicate enum keys.
+  $Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=($FeaturePlugin -in @('PythonScriptPlugin','Niagara'));Optional=$true;PlatformAllowList=@('Win64');WhitelistPlatforms=@('Win64');WhitelistTargets=@('Editor')}
+ }
 }
 Copy-Item -LiteralPath $Descriptors[0].FullName -Destination "$Stage/original.uplugin"
 New-Item -ItemType Directory -Path "$PluginPath/Source/ThirdParty","$PluginPath/Resources","$PluginPath/LICENCES" -Force | Out-Null

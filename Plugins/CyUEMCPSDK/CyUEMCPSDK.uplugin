@@ -9,14 +9,14 @@
   "CanContainContent": false,
   "Installed": false,
   "Plugins": [
-    {"Name":"PythonScriptPlugin","Enabled":true,"Optional":true},
-    {"Name":"Niagara","Enabled":true,"Optional":true},
-    {"Name":"PCG","Enabled":false,"Optional":true},
-    {"Name":"Metasound","Enabled":false,"Optional":true},
-    {"Name":"ControlRig","Enabled":false,"Optional":true},
-    {"Name":"Cascade","Enabled":false,"Optional":true},
-    {"Name":"Avalanche","Enabled":false,"Optional":true},
-    {"Name":"MotionDesign","Enabled":false,"Optional":true}
+    {"Name":"PythonScriptPlugin","Enabled":true,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"Niagara","Enabled":true,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"PCG","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"Metasound","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"ControlRig","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"Cascade","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"Avalanche","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]},
+    {"Name":"MotionDesign","Enabled":false,"Optional":true,"PlatformAllowList":["Win64"],"WhitelistPlatforms":["Win64"],"WhitelistTargets":["Editor"]}
   ],
   "Modules": [
     {
@@ -27,11 +27,15 @@
     {
       "Name": "CyUEMCPBridge",
       "Type": "Editor",
+      "PlatformAllowList": ["Win64"],
+      "WhitelistPlatforms": ["Win64"],
       "LoadingPhase": "None"
     },
     {
       "Name": "CyUEAssistant",
       "Type": "Editor",
+      "PlatformAllowList": ["Win64"],
+      "WhitelistPlatforms": ["Win64"],
       "LoadingPhase": "None"
     }
   ],
