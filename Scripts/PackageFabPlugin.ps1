@@ -92,14 +92,19 @@ if($EditorModules.Count -ne 1 -or $EditorModules[0].Type -cne 'Editor'){
  throw 'The embedded SDK must belong to exactly one Editor module, never a Runtime module.'
 }
 $EditorModule=$EditorModules[0]
+$NativePlatforms=@($Embedding.nativePlatforms)
+if(!$NativePlatforms.Count -or 'Win64' -notin $NativePlatforms -or @($NativePlatforms | Where-Object {$_ -notin @('Win64','Linux')}).Count -or
+   @($NativePlatforms | Select-Object -Unique).Count -ne $NativePlatforms.Count -or $Embedding.nativeTarget -cne 'Editor'){
+ throw 'The embedded SDK must declare supported Editor platforms (Win64, optionally Linux).'
+}
 foreach($Key in @('PlatformAllowList','WhitelistPlatforms')){
  $Rule=$EditorModule.PSObject.Properties[$Key]
- if($Rule -and $null -ne $Rule.Value -and (@($Rule.Value).Count -ne 1 -or $Rule.Value[0] -cne 'Win64')){
-  throw 'The embedded Editor module must be restricted to Win64.'
+ if($Rule -and (@($Rule.Value | Sort-Object) -join ',') -cne (@($NativePlatforms | Sort-Object) -join ',')){
+  throw 'The embedded Editor module must be restricted to the native platforms in its manifest.'
  }
 }
-if(!$EditorModule.PlatformAllowList -and !$EditorModule.WhitelistPlatforms){throw 'The embedded Editor module must explicitly allow only Win64.'}
-if('Win64' -in $EditorModule.PlatformDenyList -or 'Win64' -in $EditorModule.BlacklistPlatforms){throw 'The embedded Editor module must be enabled on Win64.'}
+if(!$EditorModule.PlatformAllowList -and !$EditorModule.WhitelistPlatforms){throw 'The embedded Editor module must explicitly allow its native platforms.'}
+foreach($Platform in $NativePlatforms){if($Platform -in $EditorModule.PlatformDenyList -or $Platform -in $EditorModule.BlacklistPlatforms){throw "The embedded Editor module must be enabled on $Platform."}}
 foreach($Key in @('TargetAllowList','WhitelistTargets')){
  if($EditorModule.$Key -and (@($EditorModule.$Key).Count -ne 1 -or $EditorModule.$Key[0] -cne 'Editor')){throw 'The embedded SDK must allow only Editor targets.'}
 }
@@ -107,6 +112,14 @@ $NativeLibrary="Source/ThirdParty/$($Embedding.prefix)SDK/Win64/$($Embedding.pre
 if($Embedding.nativeLibrary -cne $NativeLibrary -or
    (Get-FileHash -LiteralPath "$Plugin/$NativeLibrary").Hash -ne $Embedding.nativeSha256){
  throw 'The native DLL does not match the embedded SDK manifest. Update the embedding.'
+}
+$NativeLibraries=if($Embedding.nativeLibraries){@($Embedding.nativeLibraries)}else{@(@{platform='Win64';path=$NativeLibrary;sha256=$Embedding.nativeSha256})}
+if((@($NativeLibraries.platform | Sort-Object) -join ',') -cne (@($NativePlatforms | Sort-Object) -join ',')){throw 'Native library inventory must match the Editor platform list.'}
+foreach($Library in $NativeLibraries){
+ $FileName=if($Library.platform -eq 'Win64'){"$($Embedding.prefix)Model.dll"}else{"lib$($Embedding.prefix)Model.so"}
+ $ExpectedPath="Source/ThirdParty/$($Embedding.prefix)SDK/$($Library.platform)/$FileName"
+ if($Library.path -cne $ExpectedPath -or !(Test-Path -LiteralPath "$Plugin/$ExpectedPath" -PathType Leaf) -or
+    (Get-FileHash -LiteralPath "$Plugin/$ExpectedPath").Hash -ne $Library.sha256){throw "Native $($Library.platform) library does not match the embedding manifest."}
 }
 foreach($Notice in @('CyUEMCPSDK-MIT.txt','CyMCPSDK-MIT.txt','CyUI-MIT.txt','SOURCES-Native.txt')){
  if(!(Test-Path -LiteralPath "$Plugin/LICENCES/$Notice" -PathType Leaf)){throw "Missing redistribution notice: $Notice"}
@@ -196,7 +209,7 @@ try {
  $DescriptorPath=Join-Path $Staged "$Name.uplugin"
  [IO.File]::WriteAllText($DescriptorPath,($Descriptor | ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
  Normalize-SdkDocumentNames "$Staged/LICENCES" '^SOURCES(?:_Native)?\.txt$'
- Normalize-SdkDocumentNames "$(Split-Path "$Staged/$NativeLibrary" -Parent)/Documentation" '\.(html|css|js|json|md)$|^NOTICE\.txt$'
+ foreach($Library in $NativeLibraries){Normalize-SdkDocumentNames "$(Split-Path "$Staged/$($Library.path)" -Parent)/Documentation" '\.(html|css|js|json|md)$|^NOTICE\.txt$'}
  foreach($Entry in Get-ChildItem -LiteralPath $Staged -Recurse -Force){
   $Relative=$Entry.FullName.Substring($Staged.Length+1).Replace('\','/')
   if($Entry.PSIsContainer -and $Relative -ceq 'Content/Python/Lib/site-packages'){continue}
@@ -212,7 +225,7 @@ try {
  # Inspect actual UBT products and receipts before removing UAT's temporary host.
  # A source/Fab ZIP contains the Editor DLL; game build products must never depend on it.
  $RuntimeBuilds=@()
- $SdkPattern='(?i)(?:^|[.-])'+[regex]::Escape($Embedding.module)+'(?:[.-]|$)|^'+[regex]::Escape("$($Embedding.prefix)Model.dll")+'$'
+ $SdkPattern='(?i)(?:^|[.-])'+[regex]::Escape($Embedding.module)+'(?:[.-]|$)|^(?:lib)?'+[regex]::Escape("$($Embedding.prefix)Model")+'\.(?:dll|so)$'
  foreach($Manifest in Get-ChildItem -LiteralPath "$Built/HostProject/Saved" -Filter 'Manifest-*.xml' -File -ErrorAction SilentlyContinue){
   if($Manifest.BaseName -notmatch '^Manifest-(?:UnrealGame|UE4Game)-(.+)-(Development|Shipping)$'){continue}
   $Platform=$Matches[1]; $Configuration=$Matches[2]
@@ -233,10 +246,12 @@ try {
   $TargetReceipt=Get-Content -LiteralPath $Receipt.FullName -Raw | ConvertFrom-Json
   if($TargetReceipt.TargetType -notin @('Game','Client','Server')){continue}
   $Dependencies=@($TargetReceipt.RuntimeDependencies | ForEach-Object Path)+@($TargetReceipt.BuildProducts | ForEach-Object Path)
-  if($Dependencies | Where-Object {($_ -split '[\\/]')[-1] -match $SdkPattern}){throw 'An Unreal runtime receipt depends on the Windows Editor SDK.'}
+  if($Dependencies | Where-Object {($_ -split '[\\/]')[-1] -match $SdkPattern}){throw 'An Unreal runtime receipt depends on the Editor SDK.'}
  }
- if((Get-FileHash -LiteralPath "$Built/$NativeLibrary").Hash -ne $Embedding.nativeSha256){
-  throw 'BuildPlugin did not retain the embedded native DLL.'
+ foreach($Library in $NativeLibraries){
+  if(!(Test-Path -LiteralPath "$Built/$($Library.path)" -PathType Leaf) -or (Get-FileHash -LiteralPath "$Built/$($Library.path)").Hash -ne $Library.sha256){
+   throw "BuildPlugin did not retain the embedded $($Library.platform) native library."
+  }
  }
  foreach($Notice in Get-ChildItem -LiteralPath "$Staged/LICENCES" -Recurse -File){
   $Relative=$Notice.FullName.Substring($Staged.Length+1)
@@ -265,9 +280,10 @@ try {
      ($Entries | Where-Object {$_ -match '\.(exe|msi)$' -or !($_.StartsWith("$Name/"))})){
    throw 'Fab submission archive did not match the staged plugin.'
   }
+  foreach($Library in $NativeLibraries){if("$Name/$($Library.path)" -cnotin $Entries){throw "Fab archive omitted the $($Library.platform) Editor library."}}
  }finally{$Zip.Dispose()}
  $Validation=Join-Path $Reports ('FabValidation-'+$Name+'-UE'+$EngineVersion+'-'+[guid]::NewGuid().ToString('N')+'.json')
- @{plugin=$Name;engine=$EngineVersion;engineBuild=$Version;targetPlatforms=$TargetPlatforms;declaredPlatforms=$Descriptor.SupportedTargetPlatforms;editorModule=$Embedding.module;nativeTarget='Editor/Win64';runtimeBuilds=$RuntimeBuilds;archiveSha256=(Get-FileHash -LiteralPath $Archive).Hash.ToLowerInvariant();buildLog=$Log} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Validation -Encoding utf8
+ @{plugin=$Name;engine=$EngineVersion;engineBuild=$Version;targetPlatforms=$TargetPlatforms;declaredPlatforms=$Descriptor.SupportedTargetPlatforms;editorModule=$Embedding.module;nativeTarget='Editor';nativePlatforms=$NativePlatforms;runtimeBuilds=$RuntimeBuilds;archiveSha256=(Get-FileHash -LiteralPath $Archive).Hash.ToLowerInvariant();buildLog=$Log} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Validation -Encoding utf8
  if(!$ValidateOnly){
   New-Item -ItemType Directory -Path (Split-Path $Output -Parent) -Force | Out-Null
   Move-Item -LiteralPath $Archive -Destination $Output

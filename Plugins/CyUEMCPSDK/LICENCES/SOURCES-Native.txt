@@ -27,5 +27,11 @@ HTTP(S) clients use statically linked libcurl; see curl-COPYING.txt.
 https://curl.se/libcurl/
 The validated Windows build uses Schannel and Windows system libraries for TLS.
 Custom curl builds require the notices for any additional linked dependencies.
+The Linux x86_64 host statically links SDL3 3.4.16 (zlib), its ImGui SDL backend (MIT),
+stb (see the complete dual-licence notice), and libstdc++/libgcc with the GCC runtime exception.
+See SDL3-zlib.txt, ImGuiSDL3-MIT.txt, stb.txt and GCC-Runtime.txt.
+https://github.com/libsdl-org/SDL/tree/release-3.4.16
+Linux curl uses system OpenSSL 3; its shared libraries and glibc remain system prerequisites.
+Resources/Native/Versions_Linux.json records the ELF hash and minimum required glibc version.
 The custom 0.2.1 Assimp/Media Foundation preview implementation has been retired;
 its historical notices remain in the 0.2.1 Git/release artifacts.

@@ -72,7 +72,7 @@ foreach($Entry in @(@('nlohmann/LICENSE.MIT','nlohmann-json-MIT.txt'),@('httplib
 Copy-Item -LiteralPath "$CyUIRoot/third_party/miniz/LICENSE" -Destination "$Notices/Miniz.txt" -Force
 Copy-PluginResources "$SDKRoot/Documentation" "$ThirdParty/Documentation"
 $UIHashes=[ordered]@{}
-foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
+foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/application.hpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 [ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;http_transport='libcurl-static';curl_version=$Curl.version;curl_library_sha256=$CurlHash;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8

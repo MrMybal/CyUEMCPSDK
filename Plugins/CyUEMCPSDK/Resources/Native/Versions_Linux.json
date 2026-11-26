@@ -1,0 +1,27 @@
+{
+  "ui_sources": {
+    "examples/chat_app/main.cpp": "c9ec128ab22d3d24040ff31b83d20527745378e658fab0b09ece293d58466dc8",
+    "examples/chat_app/application.hpp": "f95552f3f174073eb4b7db391c53fcd4d33c56de7c419072bd689650bfa9344e",
+    "examples/chat_app/workspace_ui.hpp": "717f63a7625307dea97c7859840f7c927bd5d7505b0561a2c356a050b116c7f0",
+    "examples/chat_app/attachments.hpp": "ea45e52987599cd74eac1714c7d5339af67367aa07ca44238acba8ba6512cb01",
+    "examples/chat_app/clipboard.hpp": "e0f8a377b5026f692ca5dfd8ff2c70b21104cb6fc8676b5426fc5ab1575b8ffe",
+    "src/chat_panel.cpp": "0e37e262b5e0832b703430f86ad113fb34874d5b0c787d1b7b5af04b93ff5f0f",
+    "src/chat_controller.cpp": "45c7c1162d2c09fef2872c7163c2fe72b418c8d45de94a9f60665df8f094b24d"
+  },
+  "integration_version": "0.7.2",
+  "sdk_commit": "6159f5bc5375f275f5f924871035f8c725532128",
+  "sdk_version": "0.7.5",
+  "cyui_commit": "14e1c6f02e4ac779c9cb12e9e83e4cc9c134cade",
+  "cyui_version": "1.2.0",
+  "http_transport": "libcurl-static",
+  "curl_version": "8.23.0",
+  "curl_library_sha256": "098545883f71ed311d2bb0130199ed61291f8ed7f9b3e4cffd7c811581a29708",
+  "host_addition": "active-unreal-editor-capture",
+  "interface": "upstream-chat-lab",
+  "platform": "Linux",
+  "architecture": "x86_64",
+  "library_sha256": "67823cbc804dcc4ed627984a83242b0c4e46ebb72e444220987e2bdf38a26617",
+  "sdl_version": "3.4.16",
+  "minimum_glibc": "GLIBC_2.38",
+  "cxx_runtime": "static libstdc++/libgcc; hidden symbols"
+}

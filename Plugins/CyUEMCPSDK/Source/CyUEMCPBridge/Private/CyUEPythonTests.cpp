@@ -125,7 +125,11 @@ bool FCyPythonMcp::RunTest(const FString&) {
     auto Runtime = Bridge.GetRuntime(); auto Before = CyUEJson::Parse(Runtime->Call(TEXT("{\"action\":\"permissions\"}")));
     Runtime->Call(TEXT("{\"action\":\"writes\",\"enabled\":true}"));
     const FString Report = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyPythonMCP.json"));
+#if PLATFORM_WINDOWS
     const FString Relay = FPaths::GetPath(Program) / TEXT("CyUEMCPRelay.exe");
+#else
+    const FString Relay = FPaths::GetPath(Program) / TEXT("CyUEMCPRelay");
+#endif
     UPackage* Package = CreatePackage(*(TEXT("/Temp/CyMCPGraph_") + FGuid::NewGuid().ToString(EGuidFormats::Digits))); Package->SetFlags(RF_Transient);
     UBlueprint* Fixture = FKismetEditorUtilities::CreateBlueprint(AActor::StaticClass(), Package, TEXT("MCPFixture"), BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
     if (!Fixture) { Runtime->Call(Before->GetBoolField(TEXT("writes")) ? TEXT("{\"action\":\"writes\",\"enabled\":true}") : TEXT("{\"action\":\"writes\",\"enabled\":false}")); AddError(TEXT("Cannot create transient MCP graph fixture")); return false; }

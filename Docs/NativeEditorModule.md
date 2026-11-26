@@ -24,8 +24,11 @@ MyPlugin/
   Source/ThirdParty/MyPluginAISDK/
     Win64/MyPluginAIModel.dll
     Win64/Documentation/
+    Linux/libMyPluginAIModel.so
+    Linux/Documentation/
   Resources/MyPluginAISDK/
     Native/Versions.json
+    Native/Versions_Linux.json
     Embedding.json
     WriteMCPConfig.ps1
   LICENCES/
@@ -34,7 +37,8 @@ MyPlugin/
 The module is Editor-only with PostEngineInit loading and exported state accessors. Reflected names,
 host classes/namespaces, API macros, files and lifecycle code are prefixed. For example,
 unreal.MyPluginAIEditorTools extends Python, while IMyPluginAIAssistantModule::Get() supplies the existing
-assistant factory/open API. The native vendor DLL is renamed. Its versioned C ABI exports stay stable
+assistant factory/open API. Linux paths above are included only when a matching Linux library is staged.
+Both native libraries are renamed. Their versioned C ABI exports stay stable
 and resolve through that copy's library handle. A shared ABI header guard permits multiple public
 host headers in one translation unit without duplicate type definitions.
 
@@ -45,32 +49,35 @@ Each copy has its own native service, ephemeral port, access profile, registry, 
 connection file and native UI state. Engine Python is shared, with fresh globals for each script.
 This is integration isolation, not a Python security boundary.
 
-## Windows Editor assistant and portable Runtime modules
+## Editor assistant and portable Runtime modules
 
-The generated module and its native DLL are restricted to **Editor/Win64**. The generator preserves
+The generated module and its native libraries are restricted to **Editor/Win64** and **Editor/Linux**
+when a matching Linux library is staged. The generator preserves
 the owning plugin's `SupportedTargetPlatforms`, existing modules, sources and plugin dependencies.
-New SDK-only engine plugin references are restricted to Editor/Win64 using compatible platform filters
+New SDK-only engine plugin references are restricted to the bundled Editor platforms using compatible platform filters
 and a single target-filter key. Fab staging selects the target-key spelling for the selected engine.
-The generated build rules reject a Runtime or non-Windows dependency on this module.
+The generated build rules reject a Runtime dependency or an unsupported Editor platform.
 
 Keep business code in the product's Runtime module. Register wrappers and open the assistant from
 Editor code; the Editor adapter may depend on the business Runtime module. Runtime modules must not
 include the generated assistant headers or depend on its module, even for a Windows game build.
-For an existing portable product Editor module, condition its optional dependency in its Build.cs:
+For an existing portable product Editor module, condition its optional dependency in its Build.cs.
+This example assumes both native libraries are bundled; use the embedding's actual platform list:
 
 ~~~csharp
-bool WithAssistant = Target.Type == TargetType.Editor && Target.Platform == UnrealTargetPlatform.Win64;
+bool WithAssistant = Target.Type == TargetType.Editor &&
+    (Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Linux);
 PrivateDefinitions.Add("MYPLUGIN_WITH_ASSISTANT=" + (WithAssistant ? "1" : "0"));
 if (WithAssistant) PrivateDependencyModuleNames.Add("MyPluginAIEditor");
 ~~~
 
 Guard both generated includes and assistant calls with `#if MYPLUGIN_WITH_ASSISTANT`. On other Editor
-platforms, retain the product's existing functionality without loading the assistant. The native DLL,
-SDK resources and their `RuntimeDependencies` belong only to the Windows Editor module; they must not
-be staged in a packaged game or server. The Fab source ZIP still contains this DLL for Windows authoring.
+platforms, retain the product's existing functionality without loading the assistant. The native libraries,
+SDK resources and their `RuntimeDependencies` belong only to the Editor module; they must not
+be staged in a packaged game or server. The Fab source ZIP contains both libraries for authoring.
 
-Linux/Android game targets can build the product Runtime independently. This does not add an assistant
-on Linux/Android. See [platform isolation and validation](EditorRuntimeIsolation.md).
+Linux/Android game targets build the product Runtime independently. Android has no assistant module.
+See [Linux Editor prerequisites](LinuxEditor.md) and [platform isolation and validation](EditorRuntimeIsolation.md).
 
 ## Connect the owning plugin
 

@@ -35,3 +35,4 @@ Plugins/CyUEMCPSDK/Resources/Native/Win64/*.dll
 Plugins/CyUEMCPSDK/Resources/Native/Win64/*.exe
 Plugins/CyUEMCPSDK/Resources/Native/Win64/Documentation/
 Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Win64/
+Plugins/CyUEMCPSDK/Source/ThirdParty/CyMCPSDK/Linux/

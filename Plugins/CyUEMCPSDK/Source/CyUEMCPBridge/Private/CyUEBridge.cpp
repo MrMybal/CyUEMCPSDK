@@ -95,7 +95,13 @@ TArray<TSharedPtr<FJsonValue>> MigrateProfiles() {
 bool FCyNativeRuntime::Start(FString& Error) {
     auto Plugin = IPluginManager::Get().FindPlugin(TEXT("CyUEMCPSDK"));
     if (!Plugin) { Error = TEXT("Assistant plugin resources are unavailable"); return false; }
+#if PLATFORM_WINDOWS
     const FString Path = Plugin->GetBaseDir() / TEXT("Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll");
+#elif PLATFORM_LINUX
+    const FString Path = Plugin->GetBaseDir() / TEXT("Source/ThirdParty/CyMCPSDK/Linux/libCyUEModel.so");
+#else
+    Error = TEXT("The assistant requires a Windows or Linux Editor host."); return false;
+#endif
     Library = FPlatformProcess::GetDllHandle(*Path);
     if (!Library) { Error = TEXT("Native CyMCPSDK/CyUI library missing. Build Scripts/BuildNative.ps1 and package the ThirdParty directory."); return false; }
 #define CY_LOAD(Member, Name) Member = reinterpret_cast<decltype(Member)>(FPlatformProcess::GetDllExport(Library, TEXT(Name))); if (!Member) { Error = TEXT("Native ABI export missing: ") TEXT(Name); return false; }

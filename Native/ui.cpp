@@ -1,8 +1,10 @@
 #include "chatlab_adapter.hpp"
+#ifdef _WIN32
 #include <windows.h>
 #include <d3d10_1.h>
 #include <d3d11.h>
 #include <wrl/client.h>
+#endif
 #include <cyui/modules/DocumentViews.h>
 #include <imgui_internal.h>
 // Parse SDK headers before substituting the two application-domain adapters.
@@ -11,7 +13,18 @@
 #include "exercise.hpp"
 #include "help.hpp"
 #include "journal.hpp"
+#ifndef _WIN32
+#include "linux_host.hpp"
+// Keep the SDK's attachment decoding/cache/viewer unchanged. Record software
+// texture pixels for Slate and defer SDL destruction to the editor thread.
+#define SDL_CreateTextureFromSurface cyue::linux_host::create_texture
+#define SDL_DestroyTexture cyue::linux_host::destroy_texture
+#endif
 #include "attachments.hpp"
+#ifndef _WIN32
+#undef SDL_CreateTextureFromSurface
+#undef SDL_DestroyTexture
+#endif
 #include "clipboard.hpp"
 #define draw_local_mcp draw_sdk_local_mcp
 #include "workspace_ui.hpp"
@@ -26,6 +39,7 @@ template<class App> void draw_local_mcp(App& app) {
     cyui::endSection();
 }
 }
+#ifdef _WIN32
 DWORD WINAPI CyUEWorkspaceModuleName(HMODULE module, LPWSTR path, DWORD size) {
     if (!module) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         reinterpret_cast<LPCWSTR>(&CyUEWorkspaceModuleName), &module);
@@ -35,10 +49,12 @@ DWORD WINAPI CyUEWorkspaceModuleName(HMODULE module, LPWSTR path, DWORD size) {
 // runs off-thread and must not synchronously manipulate an Unreal/UI-thread HWND.
 void WINAPI CyUEWorkspaceAcceptDrops(HWND, BOOL) {}
 LONG_PTR WINAPI CyUEWorkspaceWindowData(HWND, int, LONG_PTR) { return 0; }
+#endif
 // Compile the installed Chat Lab App/UI verbatim, without copying or patching it.
 // Its standalone window/entry point is never started; Slate owns our host window.
 #define ChatController cyue::UnrealChatController
 #define Commands UnrealCommands
+#ifdef _WIN32
 #define GetModuleFileNameW CyUEWorkspaceModuleName
 #define DragAcceptFiles CyUEWorkspaceAcceptDrops
 #define SetWindowLongPtrW CyUEWorkspaceWindowData
@@ -48,6 +64,9 @@ LONG_PTR WINAPI CyUEWorkspaceWindowData(HWND, int, LONG_PTR) { return 0; }
 #undef SetWindowLongPtrW
 #undef DragAcceptFiles
 #undef GetModuleFileNameW
+#else
+#include CYUE_CHAT_LAB_SOURCE
+#endif
 #undef Commands
 #undef ChatController
 
@@ -59,6 +78,7 @@ struct ContextScope {
     ~ContextScope() { ImGui::SetCurrentContext(previous); }
 };
 void ensure_device() {
+#ifdef _WIN32
     if (device) return;
     D3D_FEATURE_LEVEL level{};
     for (auto driver : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP})
@@ -67,6 +87,9 @@ void ensure_device() {
     if (!device) throw Error("GraphicsUnavailable", "Cannot create the SDK attachment texture device");
     Microsoft::WRL::ComPtr<ID3D10Multithread> threads;
     if (SUCCEEDED(renderer.As(&threads))) threads->SetMultithreadProtected(TRUE);
+#else
+    linux_host::ensure_device();
+#endif
 }
 void host_translations() {
     ::translations(); chat_example::workspace_translations();
@@ -83,6 +106,7 @@ void host_translations() {
 std::string clipboard_text;
 const char* host_get_clipboard(ImGuiContext*) {
     clipboard_text.clear();
+#ifdef _WIN32
     if (OpenClipboard(nullptr)) {
         if (auto value = GetClipboardData(CF_UNICODETEXT)) if (auto* data = static_cast<const wchar_t*>(GlobalLock(value))) {
             const auto length = WideCharToMultiByte(CP_UTF8, 0, data, -1, nullptr, 0, nullptr, nullptr);
@@ -91,9 +115,13 @@ const char* host_get_clipboard(ImGuiContext*) {
         }
         CloseClipboard();
     }
+#else
+    if (auto* text = SDL_GetClipboardText()) { clipboard_text = text; SDL_free(text); }
+#endif
     return clipboard_text.c_str();
 }
 void host_set_clipboard(ImGuiContext*, const char* text) {
+#ifdef _WIN32
     if (!OpenClipboard(nullptr)) return;
     const auto length = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
     if (auto memory = GlobalAlloc(GMEM_MOVEABLE, size_t(length) * sizeof(wchar_t))) {
@@ -103,23 +131,36 @@ void host_set_clipboard(ImGuiContext*, const char* text) {
         } else GlobalFree(memory);
     }
     CloseClipboard();
+#else
+    SDL_SetClipboardText(text);
+#endif
 }
 }
 struct View {
     struct Entry {
         std::shared_ptr<WorkspaceBinding> binding;
         std::unique_ptr<::App> app;
+#ifdef _WIN32
         HWND owner = nullptr;
+#else
+        linux_host::Owner owner;
+#endif
         std::string pending;
         std::vector<std::filesystem::path> pending_files, staged;
         uint64_t id;
         Entry(Service& service, uint64_t number, const Json& context, std::string profile) : binding(std::make_shared<WorkspaceBinding>(service)), id(number) {
             binding->context = context;
+#ifdef _WIN32
             // Own the dialog HWND: the SDK destructor must not clear Unreal's GWLP_USERDATA.
             owner = CreateWindowExW(0, L"STATIC", L"CyUE SDK dialogs", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
             if (!owner) throw Error("WindowUnavailable", "Cannot initialize SDK dialogs");
             constructing_workspace = binding;
-            try { app = std::make_unique<::App>(owner); } catch (...) { constructing_workspace.reset(); DestroyWindow(owner); throw; }
+            try { app = std::make_unique<::App>(owner, device.Get()); } catch (...) { constructing_workspace.reset(); DestroyWindow(owner); throw; }
+#else
+            linux_host::Scope scope(&owner);
+            constructing_workspace = binding;
+            try { app = std::make_unique<::App>(nullptr, owner.renderer); } catch (...) { constructing_workspace.reset(); throw; }
+#endif
             constructing_workspace.reset();
             assign(app->history_folder, path_utf8(service.root / "history")); assign(app->history_id, binding->captures->id); app->save_history = true;
             assign(app->cwd, path_utf8(service.project));
@@ -139,8 +180,18 @@ struct View {
             if (context.contains("automatic")) app->automatic = context.at("automatic");
             if (app->automatic) app->detect_connections(true);
         }
-        ~Entry() { app.reset(); if (owner) PostMessageW(owner, WM_CLOSE, 0, 0); binding->retire(binding->captures); }
+        ~Entry() {
+            app.reset();
+#ifdef _WIN32
+            if (owner) PostMessageW(owner, WM_CLOSE, 0, 0);
+#endif
+            binding->retire(binding->captures);
+        }
         void poll() {
+#ifndef _WIN32
+            linux_host::Scope scope(&owner);
+            try { owner.dialogs.poll(); } catch (...) { app->action([] { throw; }); }
+#endif
             app->chat.poll(); app->poll_discovery(); app->sync_diagnostics(); binding->editing = app->allow_all;
             if (!pending.empty() || !pending_files.empty()) {
                 const auto& state = app->chat.state();
@@ -160,7 +211,14 @@ struct View {
             if (!app->chat.state().busy && !app->chat.state().connected) app->connect(); poll();
         }
     };
-    struct Texture { Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> resource; uint64_t used = 0; };
+    struct Texture {
+#ifdef _WIN32
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> resource;
+#else
+        std::shared_ptr<linux_host::Pixels> resource;
+#endif
+        uint64_t used = 0;
+    };
     Service& service;
     ImGuiContext* imgui = nullptr;
     Json context, events = Json::array(), last_capture = Json::object(), capture_control = Json::object();
@@ -184,7 +242,12 @@ struct View {
     }
     Entry& current() { for (auto& value : entries) if (value->id == selected) return *value; throw Error("ConversationInvalid", "Unknown conversation"); }
     void add(const std::string& profile) { auto entry = std::make_unique<Entry>(service, next_id++, context, profile); selected = entry->id; entries.push_back(std::move(entry)); }
-    void poll() { for (auto& entry : entries) entry->poll(); }
+    void poll() {
+#ifndef _WIN32
+        linux_host::drain(); SDL_PumpEvents();
+#endif
+        for (auto& entry : entries) entry->poll();
+    }
     Json state() {
         const auto& entry = current(); const auto& app = *entry.app; const auto& s = app.chat.state(); Json messages = Json::array(), files = Json::array();
         for (const auto& m : s.messages) { Json attachments = Json::array(); for (const auto& f : m.attachments) attachments.push_back({{"id", f.id}, {"name", f.name}}); messages.push_back({{"id", m.id}, {"role", m.role}, {"text", m.markdown}, {"error", m.error_code}, {"error_message", m.error_message}, {"attachments", attachments}}); }
@@ -193,6 +256,9 @@ struct View {
     }
     Json command(const Json& j) {
         const auto action = j.at("action").get<std::string>(); poll(); auto& entry = current(); auto& app = *entry.app;
+#ifndef _WIN32
+        linux_host::Scope scope(&entry.owner);
+#endif
         if (action == "context") { context = j.at("context"); for (auto& c : entries) { std::lock_guard lock(c->binding->mutex); c->binding->context = context; } }
         else if (action == "new_chat") add(j.value("profile", std::string()));
         else if (action == "select_chat") { selected = j.at("id"); current(); }
@@ -247,6 +313,7 @@ struct View {
         }
     }
     void upload_resource(uint64_t id, CyNativeTexture upload, void* user) {
+#ifdef _WIN32
         auto found = textures.find(id); if (found != textures.end()) { found->second.used = frame_number; return; }
         Texture item; item.resource = reinterpret_cast<ID3D11ShaderResourceView*>(id); item.used = frame_number;
         Microsoft::WRL::ComPtr<ID3D11Resource> resource; item.resource->GetResource(&resource);
@@ -258,6 +325,15 @@ struct View {
         std::vector<unsigned char> rgba(size_t(desc.Width) * desc.Height * 4);
         for (UINT y = 0; y < desc.Height; ++y) std::memcpy(rgba.data() + size_t(y) * desc.Width * 4, static_cast<const unsigned char*>(mapped.pData) + size_t(y) * mapped.RowPitch, size_t(desc.Width) * 4);
         renderer->Unmap(staging.Get(), 0); upload(user, id, desc.Width, desc.Height, rgba.data()); textures.emplace(id, std::move(item));
+#else
+        auto image = linux_host::images.find(reinterpret_cast<SDL_Texture*>(id));
+        if (image == linux_host::images.end()) return;
+        auto found = textures.find(id);
+        if (found != textures.end() && found->second.resource == image->second) { found->second.used = frame_number; return; }
+        auto pixels = image->second;
+        upload(user, id, pixels->width, pixels->height, pixels->rgba.data());
+        textures[id] = Texture{std::move(pixels), frame_number};
+#endif
     }
     void draw_host_controls(const ::App& app) {
         capture_control = Json::object();
@@ -304,6 +380,9 @@ struct View {
     void frame(float w, float h, float dt, CyNativeTexture texture, CyNativeDrawSink sink, void* user) {
         ++frame_number; poll(); auto& io = ImGui::GetIO(); io.DisplaySize = {std::max(1.f, w), std::max(1.f, h)}; io.DeltaTime = std::clamp(dt, .001f, .1f);
         ImGui::NewFrame(); auto& app = *current().app;
+#ifndef _WIN32
+        linux_host::Scope scope(&current().owner);
+#endif
         app.draw(); draw_host_controls(app);
         ImGui::Render(); auto* data = ImGui::GetDrawData();
         if (data->Textures) for (auto* t : *data->Textures) {

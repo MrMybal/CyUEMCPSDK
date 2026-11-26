@@ -194,8 +194,14 @@ int run(const std::vector<std::string>& args) {
 }
 } // namespace
 
+#ifdef _WIN32
 int wmain(int argc, wchar_t** argv) {
     std::vector<std::string> args;
     for (int index = 1; index < argc; ++index) args.push_back(cymcp::path_utf8(argv[index]));
     return run(args);
 }
+#else
+int main(int argc, char** argv) {
+    return run(std::vector<std::string>(argv + 1, argv + argc));
+}
+#endif

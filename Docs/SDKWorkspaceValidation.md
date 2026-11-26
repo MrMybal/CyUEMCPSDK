@@ -1,5 +1,10 @@
 # SDK workspace validation — 0.2.2
 
+For the current SDK 0.7.5 update, see [Linux Editor](LinuxEditor.md), [Compatibility](Compatibility.md)
+and `Reports/SDK075-Validation.json`. Windows/Linux native tests and Windows Unreal validation are
+recorded separately; the actual Linux Unreal Editor and its desktop dialogs/clipboard remain untested.
+The following notes describe the earlier 0.2.2 validation.
+
 Local validation on Windows x64, 2026-11-19, branch `CPPMCP`. These changes follow backup
 commit `88a2ebb`. They have not been published or pushed.
 

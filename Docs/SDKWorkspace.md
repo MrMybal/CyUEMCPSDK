@@ -5,14 +5,16 @@ permission controls. The workspace was introduced on `CPPMCP`.
 
 ## Reused interface
 
-The build compiles `examples/chat_app/main.cpp` directly from the official SDK checkout. Its `App::draw`,
+The build compiles the official `examples/chat_app/application.hpp` through the Win32 host on Windows
+and directly through the SDL3/Slate host on Linux. Its `App::draw`,
 Providers/Local MCP/Logs/Help templates, `ChatPanel`, attachment image viewer, thumbnail cache, rich clipboard
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The current SDK revision is `fd94d2ce246aa44a4efac4a2e50532dec7db97e9` (version 0.7.4).
+The current SDK revision is `6159f5bc5375f275f5f924871035f8c725532128` (version 0.7.5).
 `Resources/Native/Versions.json` records both upstream revisions and SHA-256 hashes of the actual UI sources.
-See [CyMCPSDK 0.7.4 integration](SDK070.md) for provider discovery, CLI and MCP behavior.
+See [SDK integration](SDK070.md) for provider discovery, CLI and MCP behavior,
+and [the Linux Editor host](LinuxEditor.md) for its build and validation limits.
 The source include deliberately makes compilation fail if an incompatible SDK application API changes;
 it does not fall back to the retired simplified interface. A reusable public SDK workspace API could
 replace this application-source bridge later without redesigning its screens.
@@ -23,10 +25,13 @@ domain to real Unreal operations. The example counter is not instantiated. Its f
 the registered Unreal operations, project editing and registered mutation permissions. The SDK MCP
 toggle stops or starts the listener. Stop it before switching the token requirement, then start it again.
 
-The standalone SDK Win32 entry point is never invoked. Slate supplies the actual window; SDK dialogs
+The standalone SDK entry points are never invoked. Slate supplies the actual window; Windows SDK dialogs
 use an owned message-only HWND. SDK drag/drop and window-user-data operations are delegated to the
 Unreal host, so retiring a chat never changes Unreal's native window data. The image adapter uses the
 SDK's original decoder/cache and translates its D3D11 texture into the existing C ABI texture callback.
+On Linux, the unchanged SDK image adapter uses a static SDL3 software renderer; the host records its
+RGBA pixels for the same Slate texture callback. SDL resources retired by provider workers are released
+on the editor thread. Clipboard, native file dialogs and raster decoding reuse the official host helpers.
 The host does not invent a second image interface or a permanent Preview file button.
 
 The CyAnnota layout corrections place the host versions in the center of the SDK chat status row

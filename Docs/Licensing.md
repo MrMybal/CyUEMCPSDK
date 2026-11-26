@@ -8,9 +8,15 @@ external Python distribution are added to SDK/plugin packages.
 See [native distribution notices](CPPMCPMigration.md#licensing-and-embedding). BuildNative.ps1 stages their actual
 full license texts and third-party notices in root LICENCES. The older bundle notices below are historical.
 
-CyMCPSDK 0.7.4 uses libcurl for HTTP(S), including Windows. Native builds link curl statically and
+CyMCPSDK 0.7.5 uses libcurl for HTTP(S), including Windows. Native builds link curl statically and
 include `LICENCES/curl-COPYING.txt`. The validated Windows curl build uses system Schannel TLS;
 custom curl builds must also distribute the notices for their additional linked dependencies.
+
+The Linux host also includes static SDL3, the ImGui SDL backend, stb and the GCC C++ runtime.
+Its complete notices are `SDL3-zlib.txt`, `ImGuiSDL3-MIT.txt`, `stb.txt` and `GCC-Runtime.txt`;
+the last includes the GCC Runtime Library Exception. Preserve these alongside the MIT SDK/CyUI
+notices and the target plugin's own licence. The validated ELF uses system OpenSSL 3 rather than
+bundling its libraries. [Linux build and prerequisites](LinuxEditor.md)
 
 CyUEMCPSDK 0.1.8 is distributed under MIT in [LICENSE](../LICENSE).
 This covers original C++ modules, assistant UI, Python companion, scripts and

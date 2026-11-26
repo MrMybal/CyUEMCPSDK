@@ -1,2 +1,6 @@
 Plugins/CyUEMCPSDK/Resources/Assistant/app.js -whitespace
 Plugins/CyUEMCPSDK/Resources/Assistant/THIRD_PARTY_NOTICES.txt -whitespace
+*.sh text eol=lf
+# Keep upstream license formatting intact.
+Plugins/CyUEMCPSDK/LICENCES/GCC-Runtime.txt -whitespace
+Plugins/CyUEMCPSDK/LICENCES/SDL3-zlib.txt -whitespace
