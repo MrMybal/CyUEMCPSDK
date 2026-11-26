@@ -11,8 +11,8 @@
     {
       "Name": "CyUEMCPSDK",
       "Enabled": true,
-      "PlatformAllowList": ["Win64"],
-      "WhitelistPlatforms": ["Win64"],
+      "PlatformAllowList": ["Win64","Linux"],
+      "WhitelistPlatforms": ["Win64","Linux"],
       "WhitelistTargets": ["Editor"]
     }
   ],
@@ -20,8 +20,8 @@
     {
       "Name": "CyUEMCP",
       "Type": "Editor",
-      "PlatformAllowList": ["Win64"],
-      "WhitelistPlatforms": ["Win64"],
+      "PlatformAllowList": ["Win64","Linux"],
+      "WhitelistPlatforms": ["Win64","Linux"],
       "LoadingPhase": "PostEngineInit"
     }
   ],

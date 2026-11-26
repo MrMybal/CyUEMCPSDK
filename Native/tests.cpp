@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     try {
         httplib::Server provider;
         provider.Get("/v1/models", [](const auto&, auto& reply) { reply.set_content(R"({"data":[{"id":"fixture-model"}]})", "application/json"); });
-        provider.Post("/v1/chat/completions", [](const auto& request, auto& reply) {
+        provider.Post("/v1/chat/completions", [](const httplib::Request& request, httplib::Response& reply) {
             const auto json = parse_json(request.body);
             const auto& messages = json.at("messages");
             const auto answer = messages.back().at("content").is_string() ? messages.back().at("content").get<std::string>() : "attachment";

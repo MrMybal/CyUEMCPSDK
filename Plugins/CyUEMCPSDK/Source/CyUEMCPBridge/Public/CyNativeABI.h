@@ -4,7 +4,11 @@
 /* Versioned C boundary: no STL, Unreal, ImGui, allocator or exception ABI crosses DLLs. */
 #include <stdint.h>
 #ifdef CYUE_NATIVE_BUILD
+#ifdef _WIN32
 #define CYUE_NATIVE_API __declspec(dllexport)
+#else
+#define CYUE_NATIVE_API __attribute__((visibility("default")))
+#endif
 #else
 #define CYUE_NATIVE_API
 #endif

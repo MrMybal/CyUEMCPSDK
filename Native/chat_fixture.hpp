@@ -9,7 +9,7 @@ inline int run_chat_fixture(const std::filesystem::path& ready) {
     provider.Get("/v1/models", [](const auto&, auto& reply) {
         reply.set_content(R"({"data":[{"id":"fixture-model"}]})", "application/json");
     });
-    provider.Post("/v1/chat/completions", [](const auto& request, auto& reply) {
+    provider.Post("/v1/chat/completions", [](const httplib::Request& request, httplib::Response& reply) {
         const auto body = parse_json(request.body);
         const auto& message = body.at("messages").back();
         const auto content = message.at("content").get<std::string>();

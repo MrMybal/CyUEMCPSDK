@@ -14,8 +14,10 @@ public class CyUEMCPBridge : ModuleRules {
   bool HasNiagara=System.IO.File.Exists(System.IO.Path.Combine(EngineDirectory,"Plugins/FX/Niagara/Source/NiagaraEditor/Public/NiagaraSystemFactoryNew.h")) && EditorPluginSelected(Target,"Niagara","FX/Niagara");
   PrivateDefinitions.Add("CYUE_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene","AssetTools"});
-  if(Target.Type==TargetType.Editor && Target.Platform==UnrealTargetPlatform.Win64) {
-   string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK/Win64/CyUEModel.dll"));
+  if(Target.Type==TargetType.Editor && (Target.Platform==UnrealTargetPlatform.Win64 || Target.Platform==UnrealTargetPlatform.Linux)) {
+   string Relative=Target.Platform==UnrealTargetPlatform.Win64 ? "Win64/CyUEModel.dll" : "Linux/libCyUEModel.so";
+   string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK",Relative));
+   if(!System.IO.File.Exists(Native)) throw new BuildException("Build and stage the native SDK library for this Editor platform: "+Native);
    RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
   }
  }

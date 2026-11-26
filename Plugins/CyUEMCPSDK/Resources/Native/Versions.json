@@ -1,15 +1,16 @@
 {
   "ui_sources": {
-    "examples/chat_app/main.cpp": "32eb22b842a368cc7f11d1f714ddfabbcc4b75bb802abf6203079800f03b1aec",
-    "examples/chat_app/workspace_ui.hpp": "841ae7d6529e9451949c05649e4aa96164044cc980fadc799e6f83fb342f9d3c",
-    "examples/chat_app/attachments.hpp": "9444f955a2a485c31e94ba68cfd1f5898c40cfc3f1de778bbc0fe9c5364b2571",
-    "examples/chat_app/clipboard.hpp": "cbc33884752ae9266e679e3baf6be684845b54f7c322a5e9836f76e65b619ac9",
+    "examples/chat_app/main.cpp": "c9ec128ab22d3d24040ff31b83d20527745378e658fab0b09ece293d58466dc8",
+    "examples/chat_app/application.hpp": "f95552f3f174073eb4b7db391c53fcd4d33c56de7c419072bd689650bfa9344e",
+    "examples/chat_app/workspace_ui.hpp": "717f63a7625307dea97c7859840f7c927bd5d7505b0561a2c356a050b116c7f0",
+    "examples/chat_app/attachments.hpp": "ea45e52987599cd74eac1714c7d5339af67367aa07ca44238acba8ba6512cb01",
+    "examples/chat_app/clipboard.hpp": "e0f8a377b5026f692ca5dfd8ff2c70b21104cb6fc8676b5426fc5ab1575b8ffe",
     "src/chat_panel.cpp": "0e37e262b5e0832b703430f86ad113fb34874d5b0c787d1b7b5af04b93ff5f0f",
     "src/chat_controller.cpp": "45c7c1162d2c09fef2872c7163c2fe72b418c8d45de94a9f60665df8f094b24d"
   },
   "integration_version": "0.7.2",
-  "sdk_commit": "fd94d2ce246aa44a4efac4a2e50532dec7db97e9",
-  "sdk_version": "0.7.4",
+  "sdk_commit": "6159f5bc5375f275f5f924871035f8c725532128",
+  "sdk_version": "0.7.5",
   "cyui_commit": "14e1c6f02e4ac779c9cb12e9e83e4cc9c134cade",
   "cyui_version": "1.2.0",
   "http_transport": "libcurl-static",

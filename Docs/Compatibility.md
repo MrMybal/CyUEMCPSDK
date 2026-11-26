@@ -1,19 +1,33 @@
 # Compatibility and release packages
 
-CyUEMCPSDK 0.7.2 targets **Windows x64 Editor** and uses native CyMCPSDK and CyUI components. Build and package the plugins for the target engine build ID.
+CyUEMCPSDK 0.7.2 targets **Windows x64 and Linux x86_64 Editor** with CyMCPSDK 0.7.5 and CyUI.
+Build and package the plugins for the target engine build ID. Linux native tests passed; the actual
+Linux Unreal Editor has not been compiled or run locally. The current ELF requires glibc 2.38+
+and system OpenSSL 3. [Linux build and validation limits](LinuxEditor.md)
 
-The Windows restriction applies to the assistant Editor module and its DLL. An embedded product keeps
-its own Runtime targets. UE 5.5.4 compiled the isolation fixture Runtime for Win64, Linux and Android in
-Development/Shipping, while its assistant compiled only for Windows Editor. The Fab validator preserves
-these product declarations. [Editor/Runtime isolation and validation](EditorRuntimeIsolation.md)
+For SDK 0.7.5, the Windows Editor sources compiled on UE 4.27.2, 5.2.1, 5.3.2, 5.4.4,
+5.5.4, 5.6.1, 5.7.4 and 5.8.3. All six UE 5.3.2 automation tests passed, with the existing
+Blueprint shortcut warning. Native tests passed on Windows (16) and Linux (17); the UE 5.5.4 Fab
+fixture passed all six Win64/Linux/Android Runtime builds with both Editor libraries excluded.
+Record: `Reports/SDK075-Validation.json`. The validation project is left built for UE 5.3.2.
 
-CyMCPSDK 0.7.4 and CyUI `14e1c6f` were retested together on UE 5.3.2 and compiled for all eight installed engine versions on 2026-11-25. [Validation for 0.7.4](SDK070.md#cymcpsdk-074)
+The host restrictions apply to the assistant Editor module and its native libraries. An embedded product
+keeps its own Runtime targets. The UE 5.5.4 fixture built the Windows Editor adapter and six Runtime
+Development/Shipping targets for Win64, Linux and Android, while retaining both Editor libraries in the
+source package. This cross-compilation does not validate the Linux Unreal Editor or execute a cooked
+game on Linux/Android. [Editor/Runtime isolation and validation](EditorRuntimeIsolation.md)
 
-| Engine targets | Compilation | End-to-end validation for CyMCPSDK 0.7.4 |
+| Engine targets | Windows Editor compilation | Validation for CyMCPSDK 0.7.5 |
 |---|---|---|
 | UE 4.27, 5.2 and 5.4–5.8 | Passed locally | Compilation only for this SDK revision |
 | UE 5.3.2 | Passed locally | Chat streaming and cancellation, editor tools, CLI and MCP in Free and Protected, and two isolated embedded modules |
 | UE 5.0 and 5.1 | Source targets, engine installations unavailable for the local build | Pending |
+
+The Linux native CTests run with SDL's dummy video driver, including two renamed libraries loaded
+simultaneously and separate mutation permissions. Desktop clipboard/dialogs and the Unreal Linux Editor
+remain unvalidated. [Linux validation](LinuxEditor.md#validation-limits)
+
+Earlier SDK integrations retain their own records. [Historical validation for 0.7.4](SDK070.md#cymcpsdk-074)
 
 The [SDK validation record](SDK070.md#validation-locale) lists the exact workflows tested. Tool availability also depends on the Unreal plugins enabled in the project. [Editor support and version detection](EditorSupports.md)
 
@@ -33,7 +47,7 @@ The scripts reuse `Builds/UE5.3`. Package the selected engine before rebuilding 
 
 Close Unreal and extract the native ZIP matching your engine. Copy `CyUEMCPSDK/` and `CyUEMCP/` into the project's `Plugins/` directory, then enable **CyUEMCP** and restart the editor. For an existing integration, back up the plugin folders and keep the project's `Content`, `Config` and `Saved` directories. For a new installation from a local build, `Scripts/Install.ps1` verifies the engine and native binary hashes before copying the plugins.
 
-The native DLL ships in the plugin resources. The developer build puts the optional CLI and stdio relay in `Reports/Tools`. The optional automation bridge uses Unreal's embedded Python. [Licensing](Licensing.md)
+Native libraries ship under `Source/ThirdParty/CyMCPSDK/Win64` and, when built, `Source/ThirdParty/CyMCPSDK/Linux`. The reference ZIP's compiled Unreal modules are Windows-only; rebuild those modules for a Linux project. The developer build keeps the optional CLI and stdio relay outside plugin packages, in `Reports/Tools` on Windows or the native build directory on Linux. The optional automation bridge uses Unreal's embedded Python. [Linux build](LinuxEditor.md) · [Licensing](Licensing.md)
 
 For Fab, embed the SDK in the owning plugin and use `Scripts/PackageFabPlugin.ps1` to build and inspect a single-plugin source submission. The reference ZIP is for manual installation of the two example plugins. [Fab packaging and declarations](Fab.md)
 

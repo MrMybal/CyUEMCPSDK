@@ -5,6 +5,8 @@ Migration from `CPPMCP`, now integrated into `main` for CyUEMCPSDK 0.2.3. The mi
 The full upstream Chat Lab App is compiled directly as described in [SDKWorkspace.md](SDKWorkspace.md).
 [SDK070.md](SDK070.md) documents the current SDK pin, CLI and MCP compatibility.
 The remaining business registry, C ABI and task ownership architecture below still applies.
+CyMCPSDK 0.7.5 also enables the Linux x86_64 Editor host; see [LinuxEditor.md](LinuxEditor.md)
+for native build instructions, binary prerequisites and the pending Unreal Linux Editor validation.
 The user explicitly requested replacing the previous SDK/runtime and interface with the official
 CyMCPSDK C++ implementation and its existing native CyUI chat interface. This supersedes the
 0.1.x Python/CEF architecture described by the historical guides.
@@ -27,12 +29,15 @@ UE 5.3 last for the normal demo. See [EditorSupports.md](EditorSupports.md).
 The native build consumes the upstream `CyMCP::Core`, `MCP`, `AI`, `Local` and `ChatUI`
 targets and `CyUI::DocumentViews` and `DocumentIO` from their local checkouts. Chat Lab supplies
 the attachment interface, and Unreal supplies the active editor capture.
-The end-user plugin carries `Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll`. The developer build stages the CLI
-and stdio relay separately in `Reports/Tools`.
+The end-user plugin carries `Source/ThirdParty/CyMCPSDK/Win64/CyUEModel.dll` and, when built,
+`Source/ThirdParty/CyMCPSDK/Linux/libCyUEModel.so`. The Windows developer build stages the CLI
+and stdio relay separately in `Reports/Tools`; Linux keeps them in its native build directory.
 The bundled native runtime runs independently of a developer checkout. Optional Python editor tools use
 the engine's embedded Python when enabled.
-The native ABI version is checked before loading. Native source targets remain Windows x64 Editor,
-UE 4.27 and 5.0–5.8; old release binaries do not validate the new integration.
+The native ABI version is checked before loading. Source targets cover Windows x64 and Linux x86_64
+Editor, UE 4.27 and 5.0–5.8. Windows compilation passed for the eight installed engines; UE 5.0/5.1
+and the actual Linux Unreal Editor remain uncompiled locally. Old release binaries do not validate
+the new integration. [Current compatibility record](Compatibility.md)
 
 ## Architecture
 

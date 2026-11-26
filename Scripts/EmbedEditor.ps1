@@ -38,6 +38,14 @@ $ReferenceVersion=(Get-Content -LiteralPath "$Reference/CyUEMCPSDK.uplugin" -Raw
 $NativeVersionFile="$Reference/Resources/Native/Versions.json"
 $NativeVersion=(Get-Content -LiteralPath $NativeVersionFile -Raw | ConvertFrom-Json).integration_version
 if($NativeVersion -ne $ReferenceVersion){throw 'Build Scripts/BuildNative.ps1 for the current integration version first.'}
+$NativePlatforms=@('Win64')
+if(Test-Path -LiteralPath "$ReferenceThirdParty/Linux/libCyUEModel.so"){
+ $LinuxVersion=Get-Content -LiteralPath "$Reference/Resources/Native/Versions_Linux.json" -Raw | ConvertFrom-Json
+ $WindowsVersion=Get-Content -LiteralPath $NativeVersionFile -Raw | ConvertFrom-Json
+ if($LinuxVersion.integration_version -ne $ReferenceVersion -or $LinuxVersion.sdk_commit -ne $WindowsVersion.sdk_commit -or $LinuxVersion.cyui_commit -ne $WindowsVersion.cyui_commit -or
+    $LinuxVersion.library_sha256 -ne (Get-FileHash -LiteralPath "$ReferenceThirdParty/Linux/libCyUEModel.so").Hash){throw 'Rebuild the Linux library for the pinned SDK/CyUI revisions before embedding.'}
+ $NativePlatforms+='Linux'
+}
 $Copyright='// Copyright (c) 2026 Cyberalien. Licensed under MIT. See the SDK notice in LICENCES.'
 $Api=$ModuleName.ToUpperInvariant()+'_API'
 function Convert-Names([string]$Text){
@@ -128,8 +136,8 @@ using UnrealBuildTool;
 using System.IO;
 public class $ModuleName : ModuleRules {
  public $ModuleName(ReadOnlyTargetRules Target) : base(Target) {
-  if(Target.Type!=TargetType.Editor || Target.Platform!=UnrealTargetPlatform.Win64)
-   throw new BuildException("$ModuleName is an optional Windows Editor module. Runtime modules must not depend on it.");
+  if(Target.Type!=TargetType.Editor || (Target.Platform!=UnrealTargetPlatform.Win64 && Target.Platform!=UnrealTargetPlatform.Linux))
+   throw new BuildException("$ModuleName is an optional Windows/Linux Editor module. Runtime modules must not depend on it.");
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity=false;
   PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine","Json"});
   PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","KismetCompiler","BlueprintGraph","MainFrame","LevelEditor"});
@@ -145,7 +153,9 @@ public class $ModuleName : ModuleRules {
   PrivateDefinitions.Add("$($Prefix.ToUpperInvariant())_WITH_NIAGARA="+(HasNiagara?"1":"0"));
   if(HasNiagara) PrivateDependencyModuleNames.AddRange(new[]{"Niagara","NiagaraCore","NiagaraEditor","SlateCore","Sequencer","MovieScene"});
   string Resources=Path.GetFullPath(Path.Combine(ModuleDirectory,"../../Resources/$($Prefix)SDK"));
-  string Native=Path.GetFullPath(Path.Combine(ModuleDirectory,"../ThirdParty/${Prefix}SDK/Win64/${Prefix}Model.dll"));
+  string NativeRelative=Target.Platform==UnrealTargetPlatform.Win64 ? "Win64/${Prefix}Model.dll" : "Linux/lib${Prefix}Model.so";
+  string Native=Path.GetFullPath(Path.Combine(ModuleDirectory,"../ThirdParty/${Prefix}SDK",NativeRelative));
+  if(!File.Exists(Native)) throw new BuildException("Missing native SDK library for this Editor platform: "+Native);
   RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
   if(Directory.Exists(Resources)) foreach(string FilePath in Directory.GetFiles(Resources,"*",SearchOption.AllDirectories)){
    string Extension=Path.GetExtension(FilePath).ToLowerInvariant();
@@ -160,9 +170,11 @@ $SpecializedRules
 [IO.File]::WriteAllText("$Stage/Module/$ModuleName.Build.cs",$BuildRules,[Text.UTF8Encoding]::new($false))
 New-Item -ItemType Directory -Path "$Stage/Resources/Native" -Force | Out-Null
 Copy-Item -LiteralPath $NativeVersionFile -Destination "$Stage/Resources/Native"
+if('Linux' -in $NativePlatforms){Copy-Item -LiteralPath "$Reference/Resources/Native/Versions_Linux.json" -Destination "$Stage/Resources/Native"}
 Copy-PluginResources "$Reference/Resources/Connectors" "$Stage/Resources/Connectors"
 Copy-PluginResources $ReferenceThirdParty "$Stage/ThirdParty"
 Move-Item -LiteralPath "$Stage/ThirdParty/Win64/CyUEModel.dll" -Destination "$Stage/ThirdParty/Win64/${Prefix}Model.dll"
+if('Linux' -in $NativePlatforms){Move-Item -LiteralPath "$Stage/ThirdParty/Linux/libCyUEModel.so" -Destination "$Stage/ThirdParty/Linux/lib${Prefix}Model.so"}
 Copy-Item -LiteralPath "$PSScriptRoot/WriteMCPConfig.ps1" -Destination "$Stage/Resources"
 Copy-Item -Path "$Reference/LICENCES/*" -Destination "$Stage/LICENCES"
 foreach($Notice in Get-ChildItem -LiteralPath "$Stage/LICENCES" -File){
@@ -172,14 +184,16 @@ foreach($Notice in Get-ChildItem -LiteralPath "$Stage/LICENCES" -File){
 foreach($File in Get-ChildItem -LiteralPath "$Stage/Module" -File -Recurse){$Hashes[$File.FullName.Substring(("$Stage/Module/").Length)]=(Get-FileHash -LiteralPath $File.FullName).Hash.ToLowerInvariant()}
 $NativeRelative="Source/ThirdParty/${Prefix}SDK/Win64/${Prefix}Model.dll"
 $NativeHash=(Get-FileHash -LiteralPath "$Stage/ThirdParty/Win64/${Prefix}Model.dll").Hash.ToLowerInvariant()
-@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion=$ReferenceVersion;files=$Hashes;nativeLibrary=$NativeRelative;nativeSha256=$NativeHash;nativeTarget='Editor';nativePlatforms=@('Win64')} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
-$Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit';PlatformAllowList=@('Win64');WhitelistPlatforms=@('Win64')}
+$NativeLibraries=@(@{platform='Win64';path=$NativeRelative;sha256=$NativeHash})
+if('Linux' -in $NativePlatforms){$NativeLibraries+=@{platform='Linux';path="Source/ThirdParty/${Prefix}SDK/Linux/lib${Prefix}Model.so";sha256=(Get-FileHash -LiteralPath "$Stage/ThirdParty/Linux/lib${Prefix}Model.so").Hash.ToLowerInvariant()}}
+@{format='cyue-embedded-editor/1';prefix=$Prefix;module=$ModuleName;plugin=$OwnerName;sourceVersion=$ReferenceVersion;files=$Hashes;nativeLibrary=$NativeRelative;nativeSha256=$NativeHash;nativeLibraries=$NativeLibraries;nativeTarget='Editor';nativePlatforms=$NativePlatforms} | ConvertTo-Json -Depth 5 | Set-Content "$Stage/Resources/Embedding.json" -Encoding utf8
+$Descriptor.Modules=@($Descriptor.Modules)+@{Name=$ModuleName;Type='Editor';LoadingPhase='PostEngineInit';PlatformAllowList=$NativePlatforms;WhitelistPlatforms=$NativePlatforms}
 if(!$Descriptor.PSObject.Properties['Plugins']){$Descriptor | Add-Member Plugins @()}
 foreach($FeaturePlugin in @('PythonScriptPlugin','Niagara','PCG','Metasound','ControlRig','Cascade','Avalanche','MotionDesign')){
  # Existing product references may be used at runtime; preserve their scopes and settings.
  if(!@($Descriptor.Plugins | Where-Object Name -eq $FeaturePlugin).Count){
   # The single legacy target key is accepted by UE4 and UE5; UE5.8 rejects duplicate enum keys.
-  $Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=($FeaturePlugin -in @('PythonScriptPlugin','Niagara'));Optional=$true;PlatformAllowList=@('Win64');WhitelistPlatforms=@('Win64');WhitelistTargets=@('Editor')}
+  $Descriptor.Plugins=@($Descriptor.Plugins)+@{Name=$FeaturePlugin;Enabled=($FeaturePlugin -in @('PythonScriptPlugin','Niagara'));Optional=$true;PlatformAllowList=$NativePlatforms;WhitelistPlatforms=$NativePlatforms;WhitelistTargets=@('Editor')}
  }
 }
 Copy-Item -LiteralPath $Descriptors[0].FullName -Destination "$Stage/original.uplugin"

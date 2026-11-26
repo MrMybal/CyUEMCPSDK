@@ -1,10 +1,12 @@
 # CyUEMCPSDK 0.7.2
 
-CyUEMCPSDK integrates the **CyMCPSDK C++ runtime and native CyUI Chat Lab** into Unreal Editor on Windows x64. The chat includes the upstream Providers and Logs pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window.
+CyUEMCPSDK integrates **CyMCPSDK 0.7.5 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.2**.
 
-## Try the UE 5.3 demo
+Windows Editor is validated on eight Unreal versions. The Linux native library passes its tests; the Linux Unreal Editor modules, desktop clipboard and file dialogs still need validation in Unreal. The current Linux binary requires **glibc 2.38+ and OpenSSL 3**. [Platform support and validation limits](Docs/Compatibility.md)
 
-Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer and a static Windows x64 libcurl CMake package. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. The current SDK is 0.7.4. Adjust the paths to your checkouts, curl and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
+## Try the UE 5.3 Windows demo
+
+Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer and a static Windows x64 libcurl CMake package. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. The current SDK is 0.7.5. Linux builds use [BuildNativeLinux.sh](Scripts/BuildNativeLinux.sh); see [Linux prerequisites and validation](Docs/LinuxEditor.md). Adjust the paths to your checkouts, curl and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
 
 ```powershell
 ./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
@@ -13,6 +15,21 @@ Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer an
 ```
 
 The build reuses one validation project in `Builds/UE5.3`. The demo opens the chat and provides a **Window → CyUI Assistant Demo** menu entry. Select **Demo / Markdown (no AI)** for an offline check, or select your provider under **Providers** to use its configured model. [Chat Lab workspace and capture](Docs/SDKWorkspace.md)
+
+## Build the Linux Editor library
+
+Use clean SDK/CyUI checkouts at the pinned revisions, a C++20 compiler, CMake 3.24+, Ninja, jq,
+static PIC libcurl and static PIC SDL3 3.4+. Run the native build on Linux:
+
+```bash
+SDL3_SOURCE_DIR=/path/to/SDL \
+  bash Scripts/BuildNativeLinux.sh /path/to/CyMCPSDK /path/to/CyUI \
+    -DCURL_ROOT=/path/to/static-curl -DSDL3_DIR=/path/to/static-sdl/lib/cmake/SDL3
+```
+
+This tests and stages `Linux/libCyUEModel.so`, its manual, manifest and notices. Build the owning
+project's Editor with Unreal's Linux build script. The generated embedding enables Linux only when
+its library matches the pinned SDK/CyUI revisions. [Linux build and installation](Docs/LinuxEditor.md)
 
 ## Permissions and external access
 
@@ -26,7 +43,7 @@ $env:CYUEMCP_MCP_TOKEN = (Get-Content -LiteralPath $Connection -Raw | ConvertFro
 ./Scripts/WriteMCPConfig.ps1 -EditorConnection $Connection -Output ./mcp.local.json
 ```
 
-The native build puts the optional CLI and stdio relay in `Reports/Tools`. Plugin packages ship the native DLL and use HTTP by default. Compatible chat providers use on-demand discovery for catalogues above 32 tools. External clients can enumerate every tool in their selected instance. [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
+The Windows native build puts the optional CLI and stdio relay in `Reports/Tools`; Linux builds produce them in `Builds/NativeLinux`. Plugin packages ship the host DLL or `.so` and use HTTP by default. Compatible chat providers use on-demand discovery for catalogues above 32 tools. External clients can enumerate every tool in their selected instance. [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
 
 ## Editor tools and plugin embedding
 
@@ -39,14 +56,14 @@ Embed the SDK as a single renamed Editor module in your plugin with `Scripts/Emb
 
 ## Compatibility and packages
 
-The assistant DLL is restricted to Windows Editor modules. Embedded products keep their own Runtime
-platforms, including Linux/Android where implemented, without linking or staging that DLL in games.
+The assistant libraries are restricted to Windows and Linux Editor modules. Embedded products keep their own Runtime
+platforms, including Linux/Android where implemented, without linking or staging these libraries in games.
 Fab validation preserves product platform declarations and checks the selected Runtime builds.
 [Editor/Runtime isolation](Docs/EditorRuntimeIsolation.md)
 
-UE **4.27 and 5.2–5.8** passed local compilation. The chat, CLI and MCP were tested end to end on **UE 5.3.2** with a local fixture provider. UE 5.0 and 5.1 remain source targets pending local compilation. [Validation details](Docs/SDK070.md#validation-locale)
+The Windows Editor compiled on UE **4.27 and 5.2–5.8**. All **16 Windows native tests**, **17 Linux native tests** and **six UE 5.3.2 Windows automation tests** passed. The Fab fixture also compiled its Runtime for Win64, Linux and Android in Development and Shipping without SDK dependencies. UE 5.0 and 5.1 remain uncompiled locally, and Linux Unreal Editor validation is pending. [Validation details](Docs/Compatibility.md)
 
-Build and package one engine version at a time. A native ZIP contains both plugin folders and the matching Unreal binaries, plus the SDK version and file hashes in `validation.json`. [Build, package and install](Docs/Compatibility.md)
+Build and package one engine version at a time. The reference ZIP contains both plugin folders and the matching Windows Unreal binaries, plus the SDK version and file hashes in `validation.json`. A staged Linux native library is included alongside the Windows library; this does not supply compiled Linux Unreal modules. [Build, package and install](Docs/Compatibility.md)
 
 For Fab, embed the SDK in the owning plugin and run the standalone source package checks for each advertised engine version. [Fab packaging and disclosures](Docs/Fab.md)
 

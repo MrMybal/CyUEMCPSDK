@@ -15,14 +15,16 @@ $RuntimeHashes=@{}
 foreach($File in Get-ChildItem -LiteralPath "$Plugin/Source" -Recurse -File){$RuntimeHashes[$File.FullName]=(Get-FileHash -LiteralPath $File.FullName).Hash}
 & "$PSScriptRoot/EmbedEditor.ps1" -PluginPath $Plugin -Prefix IsolationAI
 $Descriptor=Get-Content -LiteralPath $DescriptorPath -Raw | ConvertFrom-Json
+$Embedding=Get-Content -LiteralPath "$Plugin/Resources/IsolationAISDK/Embedding.json" -Raw | ConvertFrom-Json
+$EditorPlatforms=$Embedding.nativePlatforms -join ','
 if(($Descriptor.SupportedTargetPlatforms | ConvertTo-Json -Compress) -cne ($Original.SupportedTargetPlatforms | ConvertTo-Json -Compress)){throw 'Embedding changed product platforms'}
 if(($Descriptor.Modules[0] | ConvertTo-Json -Compress) -cne ($Original.Modules[0] | ConvertTo-Json -Compress)){throw 'Embedding changed the Runtime module'}
 if(($Descriptor.Plugins | Where-Object Name -eq 'Niagara' | ConvertTo-Json -Compress) -cne ($Original.Plugins[0] | ConvertTo-Json -Compress)){throw 'Embedding changed an existing product dependency'}
 foreach($Entry in $RuntimeHashes.GetEnumerator()){if((Get-FileHash -LiteralPath $Entry.Key).Hash -ne $Entry.Value){throw 'Embedding modified Runtime sources'}}
 foreach($Reference in $Descriptor.Plugins | Where-Object Name -ne 'Niagara'){
  $EditorTargets=if($Reference.TargetAllowList){$Reference.TargetAllowList}else{$Reference.WhitelistTargets}
- if(($Reference.PlatformAllowList -join ',') -cne 'Win64' -or ($Reference.WhitelistPlatforms -join ',') -cne 'Win64' -or
-    ($EditorTargets -join ',') -cne 'Editor' -or ($Reference.TargetAllowList -and $Reference.WhitelistTargets)){throw 'SDK dependency escaped Editor/Win64 scope or duplicated target keys'}
+ if(($Reference.PlatformAllowList -join ',') -cne $EditorPlatforms -or ($Reference.WhitelistPlatforms -join ',') -cne $EditorPlatforms -or
+    ($EditorTargets -join ',') -cne 'Editor' -or ($Reference.TargetAllowList -and $Reference.WhitelistTargets)){throw 'SDK dependency escaped its Editor platform scope or duplicated target keys'}
 }
 $GoodDescriptor=[IO.File]::ReadAllBytes($DescriptorPath)
 function Expect-PackageRejection([string]$Expected){
@@ -39,9 +41,9 @@ try {
  $Descriptor | ConvertTo-Json -Depth 24 | Set-Content -LiteralPath $DescriptorPath -Encoding utf8
  Expect-PackageRejection 'never a Runtime module'
  $Descriptor.Modules[1].Type='Editor'
- $Descriptor.Modules[1].PlatformAllowList=@('Win64','Linux')
+ $Descriptor.Modules[1].PlatformAllowList=@('Win64','Linux','Android')
  $Descriptor | ConvertTo-Json -Depth 24 | Set-Content -LiteralPath $DescriptorPath -Encoding utf8
- Expect-PackageRejection 'restricted to Win64'
+ Expect-PackageRejection 'restricted to the native platforms'
 } finally {[IO.File]::WriteAllBytes($DescriptorPath,$GoodDescriptor)}
 $PreviousReports=@(Get-ChildItem -LiteralPath "$Root/Reports" -Filter 'FabValidation-RuntimeHost-*.json' -File | ForEach-Object FullName)
 & "$PSScriptRoot/PackageFabPlugin.ps1" -PluginPath $Plugin -EngineRoot $EngineRoot -TargetPlatforms $TargetPlatforms -ValidateOnly

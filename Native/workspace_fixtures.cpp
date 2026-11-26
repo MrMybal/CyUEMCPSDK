@@ -1,5 +1,6 @@
 #include "workspace_fixtures.hpp"
 #include <cymcp/core.hpp>
+#ifdef _WIN32
 #include <windows.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -19,3 +20,15 @@ void write_workspace_fixtures(const std::filesystem::path& directory) {
     std::array<BYTE, 16> pixels{40,180,240,255, 210,80,35,255, 210,80,35,255, 40,180,240,255};
     check(frame->WritePixels(2, 8, pixels.size(), pixels.data())); check(frame->Commit()); check(encoder->Commit());
 }
+#else
+#include "Raster.h"
+#include <fstream>
+void write_workspace_fixtures(const std::filesystem::path& directory) {
+    std::filesystem::create_directories(directory);
+    const unsigned char pixels[]{240,180,40,255, 35,80,210,255, 35,80,210,255, 240,180,40,255};
+    const auto png = raster::png(pixels, 2, 2);
+    std::ofstream out(directory / "checker.png", std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+    if (!out) throw std::runtime_error("Cannot generate native image fixture");
+}
+#endif
