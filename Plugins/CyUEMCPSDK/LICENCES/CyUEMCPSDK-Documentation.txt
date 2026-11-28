@@ -1,0 +1,11 @@
+CyUEMCPSDK's offline application manual uses CyDoc 0.2.0 (MIT), revision
+9837f815cdaa67e3206f68e15d04f4700f040dbf.
+Source: https://github.com/MrMybal/CyDoc
+The complete MIT text is in CyDoc-MIT.txt and Documentation/DocData/CyDoc-MIT.txt.
+SDK manual content and screenshots are adapted from CyMCPSDK 0.7.5 (MIT).
+Source: https://github.com/MrMybal/CyMCPSDK
+The application manual includes the integration, SDK and reader MIT texts and
+marked, PrismJS and esbuild notices under Documentation/DocData/.
+Node.js and documentation generation tools are not native runtime requirements.
+The upstream CyMCPSDK third-party notice describes its own original manual;
+this notice identifies the application manual distributed by CyUEMCPSDK.

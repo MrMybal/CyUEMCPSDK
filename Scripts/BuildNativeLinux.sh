@@ -20,7 +20,7 @@ cmake --build "$build" --parallel "${CYUE_BUILD_JOBS:-4}"
 ctest --test-dir "$build" --output-on-failure
 cmake --install "$build" --prefix "$plugin" --component Native
 native="$plugin/Source/ThirdParty/CyMCPSDK/Linux"
-cp -R -- "$sdk/Documentation" "$native/"
+cp -R -- "$root/Documentation" "$native/"
 # SDL and stb are only used by the Linux host; the upstream notices describe them.
 cp -- "$sdk/LICENSE" "$plugin/LICENCES/CyMCPSDK-MIT.txt"
 cp -- "$sdk/THIRD_PARTY_NOTICES.md" "$plugin/LICENCES/CyMCPSDK-ThirdParty.txt"

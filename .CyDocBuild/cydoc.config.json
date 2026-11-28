@@ -1,0 +1,14 @@
+{
+  "name": "CyUEMCPSDK",
+  "version": "0.7.2",
+  "defaultLocale": "en",
+  "locales": [
+    { "code": "en", "label": "English" },
+    { "code": "fr", "label": "Français" }
+  ],
+  "homePage": "overview",
+  "content": "manual",
+  "assets": "assets",
+  "out": "../Documentation",
+  "modules": ["image", "graph"]
+}

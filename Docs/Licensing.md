@@ -1,5 +1,7 @@
 # Licensing and redistribution
 
+The application manual uses CyDoc **0.2.0**, revision `9837f815cdaa67e3206f68e15d04f4700f040dbf` (MIT). Distribute the complete `Documentation/` tree beside each native library, including its three MIT texts and `DocData/notices/`. Root plugin LICENCES also includes `CyDoc-MIT.txt` and `CyUEMCPSDK-Documentation.txt`. Reader content is available in [English](../Documentation/Documentation.html#/en/licenses) and [French](../Documentation/Documentation.html#/fr/licenses). `.CyDocBuild/` holds generation inputs outside the distributed manual.
+
 **0.7.2:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
 including the complete SDK Chat Lab interface and CyUI DocumentIO/miniz. The custom 0.2.1 preview
 implementation and Assimp dependency have been retired.

@@ -13,6 +13,9 @@ Bridge/*.egg-info/
 mcp.local.json
 
 UI/node_modules/
+.CyDocBuild/node_modules/
+.CyDocBuild/internal/
+.CyDocBuild/.export-*.json
 
 Reports/
 dist/

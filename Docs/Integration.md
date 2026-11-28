@@ -1,5 +1,7 @@
 # Integrating an Unreal plugin
 
+> Historical CyToolsCore/Python integration. Current native embedding is documented in the [English guide](../Documentation/Documentation.html#/en/unreal-integration), [guide français](../Documentation/Documentation.html#/fr/unreal-integration) and [NativeEditorModule.md](NativeEditorModule.md). Existing contracts and historical anchors remain below.
+
 Read this guide and the CyToolsCore docs before adding operations. The reference
 Python contracts remain in the installed Core package: do not fork their schemas.
 Connector implementation: `Bridge/cyue_mcp/providers/`, shipped inside this SDK.

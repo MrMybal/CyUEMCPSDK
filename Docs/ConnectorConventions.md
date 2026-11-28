@@ -1,5 +1,7 @@
 # Integrated connector conventions
 
+> Historical companion conventions. Current transports and provider sessions are supplied by CyMCPSDK. See [Providers](../Documentation/Documentation.html#/en/providers) / [Fournisseurs](../Documentation/Documentation.html#/fr/providers) and [Architecture.md](Architecture.md).
+
 CyAIConnectorLab was used as a local implementation example. The provider code is
 now adapted and maintained inside this SDK, in cyue_mcp.providers. No package,
 source directory, service or application from ConnectorLab is required.

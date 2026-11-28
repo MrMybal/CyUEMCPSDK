@@ -1,5 +1,8 @@
 # Native Chat Lab workspace in Unreal
 
+User guide: [Chat Lab](../Documentation/Documentation.html#/en/chat-lab) · [Capture tutorial](../Documentation/Documentation.html#/en/capture) · [Guide français](../Documentation/Documentation.html#/fr/chat-lab).
+Open the complete local Documentation directory. Help/F1 uses the same generated CyDoc 0.2.0 manual beside the owning native library; this Markdown page describes the host implementation.
+
 CyUEMCPSDK uses the official CyMCPSDK Chat Lab interface with the Unreal capture and mutation
 permission controls. The workspace was introduced on `CPPMCP`.
 

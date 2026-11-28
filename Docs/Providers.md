@@ -1,5 +1,7 @@
 # Providers — 0.1.5
 
+> Historical provider UI. Use the current [Providers guide](../Documentation/Documentation.html#/en/providers) / [guide des fournisseurs](../Documentation/Documentation.html#/fr/providers) and [SDKWorkspace.md](SDKWorkspace.md). Current transports belong to CyMCPSDK; the old setup details below are retained as history.
+
 Open the assistant from its owning plugin/toolkit, then **Settings > Providers**. A provider profile selects a
 connector, implemented transport and model. Duplicate a preset with + New profile,
 Test connection to discover status/models, choose the model and save. A new chat

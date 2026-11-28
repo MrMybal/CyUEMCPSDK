@@ -70,7 +70,7 @@ foreach($Entry in @(@('nlohmann/LICENSE.MIT','nlohmann-json-MIT.txt'),@('httplib
  Copy-Item -LiteralPath (Join-Path "$SDKRoot/third_party" $Entry[0]) -Destination (Join-Path $Notices $Entry[1]) -Force
 }
 Copy-Item -LiteralPath "$CyUIRoot/third_party/miniz/LICENSE" -Destination "$Notices/Miniz.txt" -Force
-Copy-PluginResources "$SDKRoot/Documentation" "$ThirdParty/Documentation"
+Copy-PluginResources "$Root/Documentation" "$ThirdParty/Documentation"
 $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/application.hpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()

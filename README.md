@@ -1,6 +1,10 @@
 # CyUEMCPSDK 0.7.2
 
+[Français](README.fr.md) · [English manual](Documentation/Documentation.html#/en/overview) · [Manuel français](Documentation/Documentation.html#/fr/overview)
+
 CyUEMCPSDK integrates **CyMCPSDK 0.7.5 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.2**.
+
+Start with the [offline quickstart](Documentation/Documentation.html#/en/quickstart), follow the [editor capture tutorial](Documentation/Documentation.html#/en/capture), or open the [troubleshooting guide](Documentation/Documentation.html#/en/troubleshooting). Download/copy the complete `Documentation/` directory and open `Documentation.html` directly from disk; GitHub's file view does not run the reader. The manual uses **CyDoc 0.2.0** and has complete English and French editions. In the assistant, **F1 → Open full manual** opens the copy beside the owning native library. Detailed source guides below retain their existing addresses.
 
 Windows Editor is validated on eight Unreal versions. The Linux native library passes its tests; the Linux Unreal Editor modules, desktop clipboard and file dialogs still need validation in Unreal. The current Linux binary requires **glibc 2.38+ and OpenSSL 3**. [Platform support and validation limits](Docs/Compatibility.md)
 
@@ -61,7 +65,7 @@ platforms, including Linux/Android where implemented, without linking or staging
 Fab validation preserves product platform declarations and checks the selected Runtime builds.
 [Editor/Runtime isolation](Docs/EditorRuntimeIsolation.md)
 
-The Windows Editor compiled on UE **4.27 and 5.2–5.8**. All **16 Windows native tests**, **17 Linux native tests** and **six UE 5.3.2 Windows automation tests** passed. The Fab fixture also compiled its Runtime for Win64, Linux and Android in Development and Shipping without SDK dependencies. UE 5.0 and 5.1 remain uncompiled locally, and Linux Unreal Editor validation is pending. [Validation details](Docs/Compatibility.md)
+The Windows Editor compiled on UE **4.27 and 5.2–5.8**, with current SDK editor interaction checks on UE 5.3.2. Product Runtime builds keep their own Win64/Linux/Android platforms without assistant dependencies. UE 5.0 and 5.1 remain uncompiled locally, and Linux Unreal Editor validation is pending. [Compatibility and limits](Docs/Compatibility.md)
 
 Build and package one engine version at a time. The reference ZIP contains both plugin folders and the matching Windows Unreal binaries, plus the SDK version and file hashes in `validation.json`. A staged Linux native library is included alongside the Windows library; this does not supply compiled Linux Unreal modules. [Build, package and install](Docs/Compatibility.md)
 
@@ -69,4 +73,4 @@ For Fab, embed the SDK in the owning plugin and run the standalone source packag
 
 ## License
 
-Copyright (c) 2026 Cyberalien. CyUEMCPSDK is licensed under [MIT](LICENSE). Embedded distributions include the SDK copyright and license notices and applicable third-party licenses. [Licensing](Docs/Licensing.md)
+Copyright (c) 2026 Cyberalien. CyUEMCPSDK is licensed under [MIT](LICENSE). Embedded distributions include the SDK copyright and license notices and applicable third-party licenses. The offline reader is [CyDoc](https://github.com/MrMybal/CyDoc/tree/9837f815cdaa67e3206f68e15d04f4700f040dbf) (MIT); its full text and documentation tool notices ship in `Documentation/DocData/`. [Licensing](Docs/Licensing.md)
