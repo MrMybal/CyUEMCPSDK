@@ -1,5 +1,7 @@
 # Assistant UI — 0.1.6
 
+> Historical 0.1.x Python/CEF interface. For the current native interface, use [Chat Lab](../Documentation/Documentation.html#/en/chat-lab) / [Chat Lab en français](../Documentation/Documentation.html#/fr/chat-lab) and [SDKWorkspace.md](SDKWorkspace.md). The historical sections and anchors below are preserved.
+
 Open the assistant from its owning plugin/toolkit. No global Window menu entry is added by default. The packaged local web UI
 runs inside Slate's WebBrowser/CEF. Node, CyMD, CyAIOrchestrator and CyAIConnectorLab
 are not runtime dependencies. CyAIOrchestrator's draft attachments, paste/drop and

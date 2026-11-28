@@ -1,0 +1,573 @@
+[
+  {
+    "id": "chat-lab",
+    "locale": "en",
+    "anchors": [
+      "connect",
+      "messages",
+      "logs",
+      "commands",
+      "external",
+      "L1",
+      "code-2-L1"
+    ],
+    "media": [
+      "provider-settings",
+      "automatic-connection",
+      "connection-journal"
+    ]
+  },
+  {
+    "id": "conversations",
+    "locale": "en",
+    "anchors": [
+      "attachments",
+      "history",
+      "resume",
+      "api"
+    ],
+    "media": []
+  },
+  {
+    "id": "integration",
+    "locale": "en",
+    "anchors": [
+      "build",
+      "providers",
+      "chat-ui",
+      "L1",
+      "L2",
+      "L3",
+      "code-2-L1",
+      "code-2-L2",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6",
+      "code-4-L1",
+      "code-4-L2",
+      "code-4-L3",
+      "code-4-L4",
+      "code-4-L5",
+      "code-4-L6",
+      "code-4-L7",
+      "code-4-L8"
+    ],
+    "media": []
+  },
+  {
+    "id": "licenses",
+    "locale": "en",
+    "anchors": [
+      "sdk",
+      "components"
+    ],
+    "media": []
+  },
+  {
+    "id": "local-engines",
+    "locale": "en",
+    "anchors": [
+      "service",
+      "supervise",
+      "dependencies",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "operations",
+    "locale": "en",
+    "anchors": [
+      "registry",
+      "sdk",
+      "mcp",
+      "tools",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "code-2-L1",
+      "code-3-L1"
+    ],
+    "media": []
+  },
+  {
+    "id": "optimization",
+    "locale": "en",
+    "anchors": [
+      "tools",
+      "resources",
+      "cache",
+      "grep",
+      "example",
+      "references",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3",
+      "code-2-L4",
+      "code-2-L5",
+      "code-2-L6",
+      "code-2-L7",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6"
+    ],
+    "media": []
+  },
+  {
+    "id": "overview",
+    "locale": "en",
+    "anchors": [
+      "workflows",
+      "modules",
+      "scope",
+      "navigation"
+    ],
+    "media": []
+  },
+  {
+    "id": "permissions",
+    "locale": "en",
+    "anchors": [
+      "policy",
+      "agents",
+      "network",
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "providers",
+    "locale": "en",
+    "anchors": [
+      "profiles",
+      "configure",
+      "models",
+      "extension",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "quickstart",
+    "locale": "en",
+    "anchors": [
+      "build",
+      "demo",
+      "language",
+      "L1",
+      "L2"
+    ],
+    "media": [
+      "chat-overview"
+    ]
+  },
+  {
+    "id": "runtime-options",
+    "locale": "en",
+    "anchors": [
+      "options",
+      "disk",
+      "performance",
+      "notifications",
+      "context",
+      "chat-lab",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "L16",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3",
+      "code-2-L4",
+      "code-2-L5",
+      "code-2-L6",
+      "code-2-L7",
+      "code-2-L8",
+      "code-2-L9",
+      "code-2-L10",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6",
+      "code-3-L7",
+      "code-3-L8",
+      "code-3-L9",
+      "code-3-L10",
+      "code-3-L11",
+      "code-3-L12",
+      "code-3-L13",
+      "code-3-L14",
+      "code-4-L1",
+      "code-4-L2",
+      "code-4-L3",
+      "code-4-L4",
+      "code-5-L1",
+      "code-5-L2",
+      "code-5-L3",
+      "code-5-L4",
+      "code-5-L5",
+      "code-5-L6",
+      "code-5-L7",
+      "code-5-L8"
+    ],
+    "media": []
+  },
+  {
+    "id": "troubleshooting",
+    "locale": "en",
+    "anchors": [
+      "connection",
+      "interrupted",
+      "help"
+    ],
+    "media": []
+  },
+  {
+    "id": "chat-lab",
+    "locale": "fr",
+    "anchors": [
+      "connect",
+      "messages",
+      "logs",
+      "commands",
+      "external",
+      "L1",
+      "code-2-L1"
+    ],
+    "media": [
+      "provider-settings",
+      "automatic-connection",
+      "connection-journal"
+    ]
+  },
+  {
+    "id": "conversations",
+    "locale": "fr",
+    "anchors": [
+      "attachments",
+      "history",
+      "resume",
+      "api"
+    ],
+    "media": []
+  },
+  {
+    "id": "integration",
+    "locale": "fr",
+    "anchors": [
+      "build",
+      "providers",
+      "chat-ui",
+      "L1",
+      "L2",
+      "L3",
+      "code-2-L1",
+      "code-2-L2",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6",
+      "code-4-L1",
+      "code-4-L2",
+      "code-4-L3",
+      "code-4-L4",
+      "code-4-L5",
+      "code-4-L6",
+      "code-4-L7",
+      "code-4-L8"
+    ],
+    "media": []
+  },
+  {
+    "id": "licenses",
+    "locale": "fr",
+    "anchors": [
+      "sdk",
+      "components"
+    ],
+    "media": []
+  },
+  {
+    "id": "local-engines",
+    "locale": "fr",
+    "anchors": [
+      "service",
+      "supervise",
+      "dependencies",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "operations",
+    "locale": "fr",
+    "anchors": [
+      "registry",
+      "sdk",
+      "mcp",
+      "tools",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "code-2-L1",
+      "code-3-L1"
+    ],
+    "media": []
+  },
+  {
+    "id": "optimization",
+    "locale": "fr",
+    "anchors": [
+      "tools",
+      "resources",
+      "cache",
+      "grep",
+      "example",
+      "references",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3",
+      "code-2-L4",
+      "code-2-L5",
+      "code-2-L6",
+      "code-2-L7",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6"
+    ],
+    "media": []
+  },
+  {
+    "id": "overview",
+    "locale": "fr",
+    "anchors": [
+      "workflows",
+      "modules",
+      "scope",
+      "navigation"
+    ],
+    "media": []
+  },
+  {
+    "id": "permissions",
+    "locale": "fr",
+    "anchors": [
+      "policy",
+      "agents",
+      "network",
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "providers",
+    "locale": "fr",
+    "anchors": [
+      "profiles",
+      "configure",
+      "models",
+      "extension",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3"
+    ],
+    "media": []
+  },
+  {
+    "id": "quickstart",
+    "locale": "fr",
+    "anchors": [
+      "build",
+      "demo",
+      "language",
+      "L1",
+      "L2"
+    ],
+    "media": [
+      "chat-overview"
+    ]
+  },
+  {
+    "id": "runtime-options",
+    "locale": "fr",
+    "anchors": [
+      "options",
+      "disk",
+      "performance",
+      "notifications",
+      "context",
+      "chat-lab",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "L9",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "code-2-L1",
+      "code-2-L2",
+      "code-2-L3",
+      "code-2-L4",
+      "code-2-L5",
+      "code-2-L6",
+      "code-2-L7",
+      "code-2-L8",
+      "code-3-L1",
+      "code-3-L2",
+      "code-3-L3",
+      "code-3-L4",
+      "code-3-L5",
+      "code-3-L6",
+      "code-3-L7",
+      "code-3-L8",
+      "code-3-L9",
+      "code-3-L10",
+      "code-3-L11",
+      "code-3-L12",
+      "code-3-L13",
+      "code-3-L14",
+      "code-4-L1",
+      "code-4-L2",
+      "code-4-L3",
+      "code-4-L4",
+      "code-5-L1",
+      "code-5-L2",
+      "code-5-L3",
+      "code-5-L4",
+      "code-5-L5",
+      "code-5-L6",
+      "code-5-L7",
+      "code-5-L8"
+    ],
+    "media": []
+  },
+  {
+    "id": "troubleshooting",
+    "locale": "fr",
+    "anchors": [
+      "connection",
+      "interrupted",
+      "help"
+    ],
+    "media": []
+  }
+]

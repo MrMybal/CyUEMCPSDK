@@ -1,0 +1,14 @@
+{
+  "name": "cyuemcpsdk-documentation",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "stage": "node build.mjs --check --stage",
+    "test:reader": "node verify-reader.mjs",
+    "test:links": "node verify-links.mjs"
+  },
+  "dependencies": { "cydoc": "file:vendor/cydoc-0.2.0.tgz" }
+}

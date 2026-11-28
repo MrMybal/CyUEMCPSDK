@@ -1,5 +1,7 @@
 # Assistant runtime installation (0.1.8)
 
+> Historical external Python bundle. Current packages use the native C++ SDK and optional Unreal-embedded Python. Use [installation](../Documentation/Documentation.html#/en/installation) / [installation en français](../Documentation/Documentation.html#/fr/installation). The historical instructions below do not describe current installer requirements.
+
 The Windows assistant ships one offline ZIP containing portable CPython 3.13.16,
 CyToolsCore 0.10.1, the integrated companion and its exact dependencies. The ZIP
 contains no model weights, GPU runtime, provider CLI, account or credential.
