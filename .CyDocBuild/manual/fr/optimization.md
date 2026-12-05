@@ -5,12 +5,12 @@ description: Garder toutes les commandes accessibles en réduisant les catalogue
 section: Développeurs de plugins / Référence SDK
 parent: integration
 order: 2
-sourceRevision: 20
+sourceRevision: 21
 previous: operations
 next: runtime-options
 ---
 
-Dans l’hôte Unreal, les transports compatibles découvrent les outils à la demande au-delà de 32 ; les clients externes peuvent énumérer le catalogue disponible complet. Les résultats temporaires restent en mémoire. Recherche générique de fichiers/grep et stockage temporaire disque sont désactivés ici. Les API C++ et la configuration autonome ci-dessous expliquent les fonctions SDK, pas des options supplémentaires de l’interface Unreal.
+Dans l'hôte Unreal, MCP et les transports de chat compatibles utilisent cinq outils de passerelle par défaut, ou six avec Code Mode embarqué optionnel. Parcourez les catégories, chargez les schémas nécessaires et filtrez les résultats retenus avec le grep natif. La documentation est facultative. Le catalogue complet historique reste une option explicite. Les résultats temporaires restent en mémoire ; recherche générique de fichiers et stockage disque sont désactivés. Voir la [configuration hôte](doc:runtime-options#unreal-gateway).
 
 
 ## Découvrir sans perdre de fonctions {#tools}

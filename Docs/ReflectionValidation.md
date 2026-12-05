@@ -1,5 +1,7 @@
 # Reflection and extended editing validation
 
+> Historical validation record. For the current CyMCPSDK 0.8.0 integration, see [SDK080Validation.md](SDK080Validation.md).
+
 Windows x64 development, 2026-12-05. The integration keeps CyMCPSDK 0.7.5 and the existing
 native SDK/CyUI binaries and interface. No upstream checkout was edited and no external Python
 runtime or Python script payload was added to the plugins.

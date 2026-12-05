@@ -150,4 +150,37 @@ bool FCyUECoverageMcp::RunTest(const FString&)
     if (!Process.IsValid()) { FPlatformProcess::ClosePipe(Read, Write); AddError(TEXT("Cannot launch native MCP relay.")); return false; }
     AddCommand(new FCyCoverageRelayWait(this, Process, Read, Write)); return true;
 }
+
+class FCyCoverageGatewayWait : public IAutomationLatentCommand
+{
+    FAutomationTestBase* Test; FProcHandle Process; void* Read; void* Write; FString Output;
+    double Started = FPlatformTime::Seconds();
+public:
+    FCyCoverageGatewayWait(FAutomationTestBase* T, FProcHandle P, void* R, void* W) : Test(T), Process(P), Read(R), Write(W) {}
+    bool Update() override {
+        Output += FPlatformProcess::ReadPipe(Read);
+        if (FPlatformProcess::IsProcRunning(Process) && FPlatformTime::Seconds() - Started < 45) return false;
+        if (FPlatformProcess::IsProcRunning(Process)) { FPlatformProcess::TerminateProc(Process, true); Test->AddError(TEXT("SDK080 native gateway check timed out.")); }
+        else {
+            Output += FPlatformProcess::ReadPipe(Read); int32 Code = -1; FPlatformProcess::GetProcReturnCode(Process, &Code);
+            Test->TestEqual(TEXT("External native SDK080 check exited successfully"), Code, 0);
+            auto Report = CyUEJson::Parse(Output);
+            Test->TestTrue(TEXT("Live gateway categories, schemas, retained grep, readable docs and optional API chain"), Report && Report->HasField(TEXT("sdk080")) && Report->GetBoolField(TEXT("sdk080")));
+            if (Code != 0) Test->AddError(Output);
+        }
+        FPlatformProcess::CloseProc(Process); FPlatformProcess::ClosePipe(Read, Write); return true;
+    }
+};
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCyUECoverageGateway, "CyUEMCP.Coverage.SDK080Gateway", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCyUECoverageGateway::RunTest(const FString&)
+{
+    FString Program; FParse::Value(FCommandLine::Get(), TEXT("CyUEEditorCheckPath="), Program);
+    if (Program.IsEmpty() || !IFileManager::Get().FileExists(*Program)) { AddError(TEXT("Supply -CyUEEditorCheckPath=<native SDK check> and enable the documentation index for this integration test.")); return false; }
+    if (!FCyUEBridgeModule::Get().Start()) return false;
+    void* Read = nullptr; void* Write = nullptr; FPlatformProcess::CreatePipe(Read, Write);
+    const FString Args = TEXT("--sdk080-check \"") + FCyUEBridgeModule::Get().GetConnectionFile() + TEXT("\"");
+    auto Process = FPlatformProcess::CreateProc(*Program, *Args, false, true, true, nullptr, 0, nullptr, Write);
+    if (!Process.IsValid()) { FPlatformProcess::ClosePipe(Read, Write); AddError(TEXT("Cannot launch native SDK080 check.")); return false; }
+    AddCommand(new FCyCoverageGatewayWait(this, Process, Read, Write)); return true;
+}
 #endif

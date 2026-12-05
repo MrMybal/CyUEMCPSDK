@@ -5,7 +5,7 @@ description: Configure disk-backed volumes, metadata-only performance logs, chan
 section: Plugin developers / SDK reference
 parent: optimization
 order: 0
-revision: 20
+revision: 21
 previous: optimization
 next: local-engines
 ---
@@ -179,3 +179,52 @@ Merge selected fields into an existing private provider configuration. Each is i
 Performance rows appear in Logs; optional performance.file chooses a separate private JSONL file.
 Notification mode also exposes app://chat-lab/counter, updated by both SDK and MCP counter writes.
 Existing configurations and the original two-command interface continue to work.
+
+## Unreal gateway configuration {#unreal-gateway}
+
+The native host embeds CyMCPSDK 0.8.0. Its MCP endpoint and compatible chat transports expose five discovery/call/resource tools by default; embedded Code Mode adds a sixth tool when enabled. Every registered Unreal function remains available. Put host options in `sdk_options.json` under the owning instance's native storage directory (`Saved/CyUEMCPSDK/Native` for the reference plugin), then restart that service:
+
+```json
+{"app_commands":{"deferred_tools":true,"code_mode":false,"documentation":{"enabled":true}}}
+```
+
+Discovery defaults to enabled. Code Mode and documentation default to disabled. A binary built without Code Mode rejects `code_mode:true` explicitly. To restore the original complete catalogue, disable all three options. The existing provider attachment control, MCP access profile and Unreal mutation permission remain separate settings.
+
+## Find categories and schemas {#categories}
+
+Call `cy_tools_search` with `view:"categories"` to list groups, function counts and totals. Follow `nextCursor` with identical filters. Search a group with `category:"ue_reflection"` and an optional `query`, then load only the needed schema using `cy_tools_describe`.
+
+Names use coherent family prefixes: `ue_reflection.describe`, `ue_blueprint.members_edit`, `ue_actors.edit`, `ue_material.graph_edit`, `ue_niagara.graph_inspect` and `ue_task.begin`. Descriptions retain legacy IDs such as `ue_reflection_describe`, which still work through the direct HTTP compatibility route. Counts include available functions, without duplicate aliases. Existing product dot prefixes are preserved. Missing engine adapters stay unavailable; discovery does not activate plugins.
+
+## Filter a command result natively {#result-grep}
+
+```json
+{"name":"cy_tools_call","arguments":{"name":"ue_blueprint.compile","arguments":{"asset":"/Game/Example.Example"},"grep":{"text":"error","ignore_case":true,"limit":20,"context_lines":1}}}
+```
+
+The command runs once and its complete output is retained privately. Continue with `cy_resources_grep`, copying the returned `resource.uri`, `cursor:nextCursor` and all search options. Do not execute a mutation again to paginate or recover an expired handle. Filtering uses the SDK's native literal search, without shell/ripgrep. It supports 1–100 matches and 0–5 context lines. Case folding is ASCII; line excerpts and context are bounded. The same ownership, quotas and TTL apply to retained results.
+
+## Optional embedded Code Mode {#code-mode}
+
+Build with `CYMCP_BUILD_CODE_MODE=ON`, then select `code_mode:true` in the host options. QuickJS-NG is linked statically. The application executes `cy_tools_execute` with an async JavaScript function body; no Node.js, shell, JavaScript DLL or helper process is installed.
+
+```javascript
+const types = await tools.call('ue_reflection.search', {filter:'KismetStringLibrary',kind:'class'});
+const path = types.types[0].path;
+const description = await tools.call('ue_reflection.describe', {path,filter:'Conv_IntToString'});
+return {type:path, functions:description.functions.map(f => f.name)};
+```
+
+Only the final value and native call count are returned. The original Registry applies schemas, permissions and cancellation to each call. Function effects are never automatically retried or rolled back. Unreal handlers remain sequential per execution. Default limits are 64 MiB VM memory, 256 KiB stack, five seconds active CPU, 1 MiB source, 16 MiB per JSON transfer and 64 pending native calls; `code_mode_limits` can configure these values. No filesystem, network or environment capability is exposed implicitly.
+
+Codex app-server and compatible API transports receive dynamic tools. CLI transports without that capability use native MCP configuration instead. An unsupported attachment reports an error and does not select another transport.
+
+## Documentation links and readable resources {#documentation-index}
+
+With documentation enabled, `cy_tools_search({view:"documentation"})` exposes the shipped agent guide, a Markdown reference and English/French CyDoc links. No document body is opened during startup or index discovery. Only `readable:true` entries are registered for `cy_resources_read`. A CyDoc/HTML/PDF/OpenAPI/custom link is metadata, not permission to download or open a file from Code Mode.
+
+Custom `documentation.entries` accept an ID, title, URI, kind (`ai`/`app`), format and optional MIME, description, language and version. An explicit `resource_path` can expose text under the owning library's `Documentation` directory. Absolute paths and escapes are refused. The first read creates an immutable snapshot, limited to 8 MiB. Retained result defaults are 32 KiB chunks, 64 MiB memory, 128 results and five minutes; configure them using `app_commands.storage`.
+
+## Shared application tracing {#insight}
+
+`CYMCP_ENABLE_INSIGHT` or `BuildNative.ps1 -Insight` instruments the host and SDK through shared CyInsightLib 0.1.1. The application owns one session and stops it after all producers and workers are destroyed. Libraries never start their own capture. Trace labels are static; arguments, scripts, document links and results are not logged. Disabling instrumentation removes its header/runtime dependency. QuickJS-NG and CyInsightLib license notices are included when those components are distributed.

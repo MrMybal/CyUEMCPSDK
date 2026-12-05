@@ -5,7 +5,7 @@ description: Find available tools, inspect exact identifiers and separate edits,
 section: Editor tools
 parent: overview
 order: 4
-revision: 1
+revision: 2
 previous: permissions
 next: blueprint-tutorial
 ---
@@ -19,7 +19,7 @@ next: blueprint-tutorial
 | Inspect Material graphs or change instance overrides | [Materials](doc:materials) |
 | Work with PCG, animation, audio or Control Rig | [Specialized domains](doc:specialized) |
 
-Query `ue_supports_list` first when a family is missing. Unavailable operations are omitted from the catalogue. Compatible chat transports discover schemas on demand above 32 tools; external clients can enumerate the selected integration's complete available catalogue. Read the actual tool schema rather than guessing arguments.
+Query `ue_supports_list` (gateway: `ue_support.list`) when a family is missing. MCP and compatible chat transports discover categories and load only selected schemas. Unavailable adapters are omitted. Legacy direct HTTP calls keep their original names; [host options](doc:runtime-options#unreal-gateway) can restore the full catalogue. Read the actual schema before calling.
 
 ## Follow the edit cycle {#workflow}
 

@@ -5,7 +5,7 @@ description: Configurer les gros volumes sur disque, les mesures, les notificati
 section: Développeurs de plugins / Référence SDK
 parent: optimization
 order: 0
-sourceRevision: 20
+sourceRevision: 21
 previous: optimization
 next: local-engines
 ---
@@ -181,3 +181,52 @@ Fusionner uniquement les options souhaitées dans une configuration fournisseur 
 Les mesures apparaissent dans Logs ; performance.file choisit un fichier JSONL privé séparé.
 Le mode notification expose aussi app://chat-lab/counter, mis à jour par les écritures SDK et MCP.
 Les anciennes configurations et les deux commandes d'origine restent utilisables.
+
+## Configuration de la passerelle Unreal {#unreal-gateway}
+
+L'hôte natif embarque CyMCPSDK 0.8.0. Son point d'accès MCP et les transports de chat compatibles exposent cinq outils de découverte, d'appel et de ressources par défaut ; Code Mode ajoute un sixième outil lorsqu'il est activé. Toutes les fonctions Unreal enregistrées restent accessibles. Placez les options hôtes dans `sdk_options.json`, sous le stockage natif de l'instance propriétaire (`Saved/CyUEMCPSDK/Native` pour le plugin de référence), puis redémarrez ce service :
+
+```json
+{"app_commands":{"deferred_tools":true,"code_mode":false,"documentation":{"enabled":true}}}
+```
+
+La découverte est activée par défaut. Code Mode et la documentation sont désactivés par défaut. Un binaire compilé sans Code Mode refuse explicitement `code_mode:true`. Pour retrouver le catalogue complet d'origine, désactivez les trois options. Le contrôle d'attachement des outils au fournisseur, le profil d'accès MCP et l'autorisation de modification Unreal restent indépendants.
+
+## Trouver les catégories et les schémas {#categories}
+
+Appelez `cy_tools_search` avec `view:"categories"` pour obtenir les groupes, leurs nombres de fonctions et les totaux. Suivez `nextCursor` avec les mêmes filtres. Recherchez un groupe avec `category:"ue_reflection"` et éventuellement `query`, puis chargez uniquement le schéma nécessaire avec `cy_tools_describe`.
+
+Les noms utilisent des préfixes de familles cohérents : `ue_reflection.describe`, `ue_blueprint.members_edit`, `ue_actors.edit`, `ue_material.graph_edit`, `ue_niagara.graph_inspect` et `ue_task.begin`. Les descriptions conservent les anciens identifiants, comme `ue_reflection_describe`, toujours utilisables par la route HTTP directe de compatibilité. Les comptes couvrent les fonctions disponibles, sans doublons d'alias. Les préfixes existants des produits séparés par un point sont préservés. Un adaptateur moteur absent reste indisponible ; la découverte n'active aucun plugin.
+
+## Filtrer nativement le résultat d'une commande {#result-grep}
+
+```json
+{"name":"cy_tools_call","arguments":{"name":"ue_blueprint.compile","arguments":{"asset":"/Game/Example.Example"},"grep":{"text":"error","ignore_case":true,"limit":20,"context_lines":1}}}
+```
+
+La commande s'exécute une fois et sa sortie complète est conservée comme ressource privée. Continuez avec `cy_resources_grep`, en recopiant le `resource.uri` reçu, `cursor:nextCursor` et toutes les options de recherche. Ne réexécutez pas une modification pour paginer ou retrouver un résultat expiré. Le filtre utilise la recherche littérale native du SDK, sans shell ni ripgrep. Il accepte 1 à 100 correspondances et 0 à 5 lignes de contexte. Le repli de casse est ASCII ; extraits et contexte sont bornés. Propriété, quotas et durée de rétention restent appliqués.
+
+## Code Mode embarqué optionnel {#code-mode}
+
+Compilez avec `CYMCP_BUILD_CODE_MODE=ON`, puis choisissez `code_mode:true` dans les options hôtes. QuickJS-NG est lié statiquement. L'application exécute `cy_tools_execute` avec le corps d'une fonction JavaScript asynchrone ; aucun Node.js, shell, DLL JavaScript ou processus auxiliaire n'est installé.
+
+```javascript
+const types = await tools.call('ue_reflection.search', {filter:'KismetStringLibrary',kind:'class'});
+const path = types.types[0].path;
+const description = await tools.call('ue_reflection.describe', {path,filter:'Conv_IntToString'});
+return {type:path, functions:description.functions.map(f => f.name)};
+```
+
+Seuls la valeur finale et le nombre d'appels natifs sont retournés. Le Registry d'origine applique schémas, permissions et annulation à chaque appel. Les effets des fonctions ne sont jamais rejoués ni annulés automatiquement. Les handlers Unreal restent séquentiels par exécution. Les limites par défaut sont 64 Mio pour la VM, 256 Kio de pile, cinq secondes de CPU actif, 1 Mio de source, 16 Mio par transfert JSON et 64 appels natifs en attente ; `code_mode_limits` permet de les configurer. Aucun accès aux fichiers, au réseau ou à l'environnement n'est fourni implicitement.
+
+Codex app-server et les transports API compatibles reçoivent les outils dynamiques. Les transports CLI sans cette capacité utilisent leur configuration MCP native. Un attachement non pris en charge produit une erreur, sans choisir un autre transport.
+
+## Liens documentaires et ressources lisibles {#documentation-index}
+
+Une fois la documentation activée, `cy_tools_search({view:"documentation"})` expose le guide IA fourni, une référence Markdown et les liens CyDoc français et anglais. Aucun document n'est ouvert au démarrage ni à la découverte de l'index. Seules les entrées `readable:true` sont enregistrées pour `cy_resources_read`. Un lien CyDoc, HTML, PDF, OpenAPI ou personnalisé est une métadonnée, sans autorisation implicite de téléchargement ou de lecture d'un fichier dans Code Mode.
+
+Les `documentation.entries` personnalisées acceptent un identifiant, un titre, une URI, un type (`ai`/`app`), un format et, facultativement, le MIME, la description, la langue et la version. Un `resource_path` explicite peut exposer du texte sous le dossier `Documentation` de la bibliothèque propriétaire. Les chemins absolus et les sorties de ce dossier sont refusés. La première lecture crée un instantané immuable limité à 8 Mio. Les résultats retenus utilisent par défaut des morceaux de 32 Kio, 64 Mio de mémoire, 128 résultats et cinq minutes de rétention ; ces valeurs se règlent avec `app_commands.storage`.
+
+## Traces partagées de l'application {#insight}
+
+`CYMCP_ENABLE_INSIGHT` ou `BuildNative.ps1 -Insight` instrumente l'hôte et le SDK avec CyInsightLib 0.1.1 partagé. L'application possède une session unique, arrêtée après la destruction des producteurs et la jonction des workers. Les bibliothèques ne démarrent aucune capture. Les noms de traces sont statiques ; paramètres, scripts, liens documentaires et résultats ne sont pas journalisés. Désactiver l'instrumentation retire sa dépendance aux en-têtes et au runtime. Les notices QuickJS-NG et CyInsightLib accompagnent les composants distribués.

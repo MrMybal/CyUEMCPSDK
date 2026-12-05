@@ -167,7 +167,7 @@ int run(const std::vector<std::string>& args) {
         if (!cli) serve(remote);
         else if (action == "status") {
             Json instance = Json::object();
-            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit", "integration_version", "mcp_access_profile", "require_token"})
+            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit", "integration_version", "mcp_access_profile", "require_token", "tool_gateway", "code_mode", "code_mode_compiled"})
                 if (info.contains(key)) instance[key] = info.at(key);
             print({{"ok", true}, {"instance", instance}});
         } else if (action == "list") {

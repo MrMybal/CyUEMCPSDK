@@ -5,12 +5,12 @@ description: Keep every app command accessible while reducing catalogue and resu
 section: Plugin developers / SDK reference
 parent: integration
 order: 2
-revision: 20
+revision: 21
 previous: operations
 next: runtime-options
 ---
 
-In the Unreal host, compatible chat transports use on-demand discovery above 32 tools; external clients can enumerate the full available catalogue. Temporary results use memory. Generic filesystem/grep and disk spooling are disabled in this integration. The following C++ APIs and standalone configuration explain SDK facilities, not additional Unreal UI options.
+In the Unreal host, MCP and compatible chat transports use five gateway tools by default, or six with optional embedded Code Mode. Browse categories, load selected schemas and filter retained results with native grep. Documentation is opt-in. The legacy complete catalogue remains an explicit option. Temporary results use memory; generic filesystem search and disk spooling stay disabled. See [host configuration](doc:runtime-options#unreal-gateway).
 
 
 ## Discover without losing capabilities {#tools}

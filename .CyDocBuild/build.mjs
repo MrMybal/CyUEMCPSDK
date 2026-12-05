@@ -51,11 +51,13 @@ try {
   }
   await copyFile(resolve(workspace, 'reader.html'), resolve(fresh, 'Documentation.html'));
   await copyFile(resolve(workspace, 'DocAI.md'), resolve(fresh, 'DocAI.md'));
+  await copyFile(resolve(workspace, 'AgentGuide.md'), resolve(fresh, 'AgentGuide.md'));
+  await copyFile(resolve(root, 'Docs/SDK080.md'), resolve(fresh, 'AgentReference.md'));
   await copyFile(resolve(pkg, 'LICENSE'), resolve(fresh, 'DocData/CyDoc-MIT.txt'));
   await copyFile(resolve(root, 'LICENSE'), resolve(fresh, 'DocData/CyUEMCPSDK-MIT.txt'));
   await copyFile(resolve(root, 'Plugins/CyUEMCPSDK/LICENCES/CyMCPSDK-MIT.txt'), resolve(fresh, 'DocData/CyMCPSDK-MIT.txt'));
   await cp(resolve(workspace, 'licenses'), resolve(fresh, 'DocData/notices'), { recursive: true });
-  await writeFile(resolve(fresh, 'DocData/NOTICE.txt'), 'CyUEMCPSDK manual: Copyright (c) 2026 Cyberalien, MIT.\nCyDoc 0.2.0 reader: MIT, revision 9837f815cdaa67e3206f68e15d04f4700f040dbf.\nSDK documentation and screenshots adapted from CyMCPSDK 0.7.5 (MIT).\nSee the three MIT texts and notices/ in this directory. Node.js and generation tools are not reader requirements.\n');
+  await writeFile(resolve(fresh, 'DocData/NOTICE.txt'), 'CyUEMCPSDK manual: Copyright (c) 2026 Cyberalien, MIT.\nCyDoc 0.2.0 reader: MIT, revision 9837f815cdaa67e3206f68e15d04f4700f040dbf.\nSDK documentation and screenshots adapted from CyMCPSDK 0.8.0 (MIT).\nSee the three MIT texts and notices/ in this directory. Node.js and generation tools are not reader requirements.\n');
   // Only replace known generated entries. Never delete unrelated application files.
   async function installExport(destination) {
     await mkdir(destination, { recursive: true });

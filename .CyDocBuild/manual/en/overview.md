@@ -4,7 +4,7 @@ title: CyUEMCPSDK in Unreal Editor
 description: Use native chat, editor captures and registered Unreal tools from your plugin or an MCP client.
 section: Start here
 order: 0
-revision: 20
+revision: 21
 previous:
 next: quickstart
 ---
@@ -30,7 +30,7 @@ CyUEMCPSDK adds the official native CyUI Chat Lab and the CyMCPSDK service to Un
 {"type":"flow","title":"One Unreal operation registry","description":"Chat and external clients reach the same operations. Unreal executes editor handlers on its game thread.","nodes":[{"id":"chat","label":"Native Chat Lab","x":0,"y":0},{"id":"mcp","label":"External MCP client","x":0,"y":150},{"id":"sdk","label":"CyMCPSDK service and permissions","x":300,"y":70},{"id":"unreal","label":"Owning plugin's Unreal tools","x":640,"y":70}],"edges":[{"from":"chat","to":"sdk"},{"from":"mcp","to":"sdk"},{"from":"sdk","to":"unreal"}]}
 ```
 
-The integration release is **0.7.2**; its native SDK is **0.7.5**. CyUI renders through Slate. Unreal supplies the active editor capture and mutation permission. Each embedded plugin owns its service, registry, settings and task storage. These instances operate on the same project assets.
+The integration release is **0.7.2**; its native SDK is **0.8.0**. CyUI renders through Slate. Unreal supplies the active editor capture and mutation permission. Each embedded plugin owns its service, registry, settings and task storage. These instances operate on the same project assets.
 
 ## Scope and requirements {#scope}
 

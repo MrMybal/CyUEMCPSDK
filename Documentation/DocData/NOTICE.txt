@@ -1,4 +1,4 @@
 CyUEMCPSDK manual: Copyright (c) 2026 Cyberalien, MIT.
 CyDoc 0.2.0 reader: MIT, revision 9837f815cdaa67e3206f68e15d04f4700f040dbf.
-SDK documentation and screenshots adapted from CyMCPSDK 0.7.5 (MIT).
+SDK documentation and screenshots adapted from CyMCPSDK 0.8.0 (MIT).
 See the three MIT texts and notices/ in this directory. Node.js and generation tools are not reader requirements.

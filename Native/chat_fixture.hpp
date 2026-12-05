@@ -46,17 +46,17 @@ inline int run_chat_fixture(const std::filesystem::path& ready) {
             const auto& messages = body.at("messages");
             const auto last_tool = messages.at(messages.size() - 2).at("tool_calls").at(0).at("function").at("name");
             const auto result = parse_json(content);
-            if (last_tool == "cy_tools_search" && result.at("tools").at(0).at("name") == "ue_actor_edit") {
+            if (last_tool == "cy_tools_search" && result.at("tools").at(0).at("name") == "ue_actors.edit") {
                 tool = "cy_tools_describe";
-                args = {{"name", "ue_actor_edit"}};
-            } else if (last_tool == "cy_tools_describe" && result.at("name") == "ue_actor_edit" && result.contains("inputSchema")) {
+                args = {{"name", "ue_actors.edit"}};
+            } else if (last_tool == "cy_tools_describe" && result.at("name") == "ue_actors.edit" && result.contains("inputSchema")) {
                 for (auto it = messages.rbegin(); it != messages.rend(); ++it) {
                     if (it->at("role") != "user") continue;
                     const auto text = it->at("content").get<std::string>();
                     const auto offset = text.rfind(marker);
                     if (offset == std::string::npos) break;
                     tool = "cy_tools_call";
-                    args = {{"name", "ue_actor_edit"}, {"arguments", {
+                    args = {{"name", "ue_actors.edit"}, {"arguments", {
                         {"actor", text.substr(offset + marker.size())}, {"action", "label"}, {"label", "CYUE_CHAT_MUTATED"}}}};
                     break;
                 }

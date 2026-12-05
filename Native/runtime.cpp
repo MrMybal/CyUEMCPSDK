@@ -70,6 +70,11 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     project = std::filesystem::u8path(config.at("project").get<std::string>());
     version = config.value("version", std::string(CYUE_INTEGRATION_VERSION));
     private_directory(root); private_directory(root / "tasks"); private_directory(root / "exports");
+    // Host-owned configuration, never supplied in a business call or downloaded by an agent.
+    tool_settings = config.value("app_commands", Json::object());
+    if (std::filesystem::exists(root / "sdk_options.json"))
+        tool_settings = parse_json(text_file(root / "sdk_options.json")).value("app_commands", tool_settings);
+    documentation_root = std::filesystem::u8path(config.value("documentation_root", std::string()));
     descriptors = config.value("operations", Json::array());
     if (std::filesystem::exists(root / "profiles.json"))
         profiles = parse_json(text_file(root / "profiles.json"));
@@ -91,9 +96,14 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     }
     save_profiles();
     operations = registry();
+    surface = make_surface(operations);
     McpServerOptions options;
     options.changes = changes;
-    mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP", options);
+    options.resources = surface->resources();
+    mcp = std::make_shared<McpServer>(*surface->tools(), "Cy Unreal MCP", options);
+    // Unadvertised compatibility route: old tools/call IDs retain their schemas and policies.
+    // New clients bootstrap only the gateway's five/six definitions.
+    if (surface->tools() != operations) legacy_mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP", options);
     connection_file = std::filesystem::u8path(config.value("connection_file", std::string()));
     connection_metadata = config.value("connection_metadata", Json::object());
     const auto saved_access = root / "mcp_access.json";
@@ -106,6 +116,7 @@ Service::~Service() {
     stopping = true;
     { std::lock_guard lock(mutex); local_cancellation.cancel(); }
     if (mcp) mcp->cancel_all();
+    if (legacy_mcp) legacy_mcp->cancel_all();
     if (server) server->stop();
     local.reset();
 }
@@ -117,7 +128,9 @@ Json Service::describe_mcp(LocalAccessSettings selected, const std::string& endp
     auto info = connection_metadata;
     info.update({{"url", endpoint}, {"token", credential}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT},
                  {"integration_version", CYUE_INTEGRATION_VERSION},
-                 {"native", true}, {"mcp_access_profile", access_id(selected)}, {"require_token", selected.require_token}});
+                 {"native", true}, {"mcp_access_profile", access_id(selected)}, {"require_token", selected.require_token},
+                 {"tool_gateway", surface->tools() != operations}, {"code_mode", tool_settings.value("code_mode", false)},
+                 {"code_mode_compiled", ToolSurface::code_mode_compiled()}});
     return info;
 }
 void Service::start_mcp() {
@@ -218,15 +231,18 @@ ProviderConfig Service::provider_config(const Json& p, const std::shared_ptr<Tas
         break;
     }
     // Only SDK transports supporting host registries receive them.
-    if (owned && p.value("unreal_tools", false) && supports_host_registry(id))
+    if (owned && p.value("unreal_tools", false) && supports_host_registry(id)) {
         config.tools = registry(owned);
+        config.settings["deferred_tools"] = false; // The application constructs its own configured gateway.
+    }
     return config;
 }
 Json Service::invoke(const Json& descriptor, const Json& arguments, const CallContext& context, const std::shared_ptr<Task>& bound) {
+    CYMCP_INSIGHT_SCOPE("CyUE/Service/Invoke");
     context.cancellation.check();
     if (stopping) throw Error("Cancelled", "Editor is shutting down");
     const bool mutates = descriptor.value("mutates", false);
-    if (mutates && !(descriptor.at("id") == "ue_python_execute" ? writes.load() : registered_writes()))
+    if (mutates && !((descriptor.at("id") == "ue_python_execute" || descriptor.at("id") == "ue_reflection_call") ? writes.load() : registered_writes()))
         throw Error("AccessDenied", "Enable registered Unreal modifications in Permissions");
     std::shared_ptr<Task> owned = bound;
     auto params = arguments;
@@ -256,7 +272,21 @@ Json Service::invoke(const Json& descriptor, const Json& arguments, const CallCo
     auto response = parse_json(std::string(buffer.data(), count), buffer.size());
     if (response.contains("error")) throw Error(response["error"].value("code", "OperationFailed"), response["error"].value("message", "Native operation failed"));
     auto result = response.at("result");
-    if (result.contains("path")) { result["taskId"] = owned->id; automatic_task.keep = true; }
+    // A reflected type/asset may also have a field named path. Only an actual file
+    // inside this task's workspace transfers temporary-file ownership to the caller.
+    if (result.contains("path") && result.at("path").is_string()) {
+        std::error_code ec;
+        const auto candidate = std::filesystem::u8path(result.at("path").get<std::string>());
+        if (std::filesystem::is_regular_file(candidate, ec)) {
+            const auto file = std::filesystem::weakly_canonical(candidate, ec);
+            if (!ec) {
+                const auto relative = file.lexically_relative(std::filesystem::weakly_canonical(owned->workspace));
+                if (!relative.empty() && !relative.is_absolute() && *relative.begin() != "..") {
+                    result["taskId"] = owned->id; automatic_task.keep = true;
+                }
+            }
+        }
+    }
     return result;
 }
 void Service::register_operation(Registry& registry, const Json& descriptor, const std::shared_ptr<Task>& bound, bool replace) {
@@ -297,7 +327,20 @@ void Service::refresh_operations(Json descriptions) {
         else it = chat_registries.erase(it);
     }
     descriptors = std::move(descriptions);
+    for (auto it = tool_surfaces.begin(); it != tool_surfaces.end();) {
+        if (auto active = it->lock()) { active->sync(); ++it; }
+        else it = tool_surfaces.erase(it);
+    }
     changes->publish("tools");
+}
+std::shared_ptr<ToolSurface> Service::make_surface(std::shared_ptr<const Registry> source) {
+    auto active = std::make_shared<ToolSurface>(std::move(source), tool_settings, documentation_root);
+    std::lock_guard lock(mutex);
+    // A catalogue update may have raced construction before this surface was tracked.
+    active->sync();
+    std::erase_if(tool_surfaces, [](const auto& entry) { return entry.expired(); });
+    tool_surfaces.push_back(active);
+    return active;
 }
 std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
     auto result = std::make_shared<Registry>(Policy([](const auto& c, const auto&, const auto&) {
@@ -341,7 +384,20 @@ std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
     return result;
 }
 Json Service::call(const Json& j, const CallContext& c) {
-    if (j.value("jsonrpc", Json()) == "2.0") return mcp->handle(j, c);
+    CYMCP_INSIGHT_SCOPE("CyUE/Service/Dispatch");
+    if (j.value("jsonrpc", Json()) == "2.0") {
+        if (legacy_mcp) {
+            if (j.value("method", "") == "initialize") legacy_mcp->handle(j, c);
+            if (j.value("method", "") == "notifications/cancelled") legacy_mcp->handle(j, c);
+            if (j.value("method", "") == "tools/call" || j.value("method", "") == "cymcp/tools/get") {
+                const auto name = j.value("params", Json::object()).value("name", std::string());
+                if (name != "cy_tools_search" && name != "cy_tools_describe" && name != "cy_tools_call" &&
+                    name != "cy_resources_read" && name != "cy_resources_grep" && name != "cy_tools_execute")
+                    return legacy_mcp->handle(j, c);
+            }
+        }
+        return mcp->handle(j, c);
+    }
     return dispatch_app(*operations, j, c);
 }
 Json Service::command(const Json& j) {

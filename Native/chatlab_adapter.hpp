@@ -21,6 +21,7 @@ class WorkspaceProvider final : public Provider {
     std::shared_ptr<WorkspaceBinding> host_;
     std::shared_ptr<ProviderRegistry> registry_;
     std::shared_ptr<Task> task_;
+    std::shared_ptr<ToolSurface> tools_;
     std::shared_ptr<Provider> native_;
     ProviderConfig config_;
     std::string id_, model_, system_;
@@ -37,7 +38,11 @@ public:
     WorkspaceProvider(std::shared_ptr<WorkspaceBinding> host, std::shared_ptr<ProviderRegistry> registry, std::string id, ProviderConfig config)
         : host_(std::move(host)), registry_(std::move(registry)), config_(std::move(config)), id_(std::move(id)) {
         task_ = host_->service.task("native-chat:" + random_token(16));
-        if (config_.tools) config_.tools = host_->service.registry(task_);
+        if (config_.tools) {
+            tools_ = host_->service.make_surface(host_->service.registry(task_));
+            config_.tools = tools_->tools();
+            config_.settings["deferred_tools"] = false;
+        }
         if (config_.process.cwd.empty()) config_.process.cwd = host_->service.project;
         try { configure(); } catch (...) { host_->retire(task_); throw; }
     }
@@ -102,9 +107,16 @@ class UnrealCommands {
 public:
     void allow_changes(bool value) { host_->service.writes = value; }
     bool changes_allowed() const { return host_->service.writes; }
-    std::shared_ptr<const cymcp::Registry> ai_registry() const { return host_->service.operations; }
+    std::shared_ptr<const cymcp::Registry> ai_registry() const { return host_->service.surface->tools(); }
     // Unreal uses the provider's discovery setting and owns the MCP service.
     void deferred_tools(bool) {}
+    void code_mode(bool enabled) {
+        if (enabled && !host_->service.tool_settings.value("code_mode", false))
+            throw cymcp::Error("InvalidOptions", "Configure Code Mode in the owning integration's sdk_options.json before startup");
+    }
+    void configure_documentation(std::vector<cymcp::DocumentationLink> links) {
+        if (!links.empty()) throw cymcp::Error("InvalidOptions", "Configure documentation in the owning integration's sdk_options.json before startup");
+    }
     void configure_services(cymcp::ResourceOptions, bool, std::shared_ptr<cymcp::PerformanceMonitor>) {
         throw cymcp::Error("InvalidOptions", "Standalone Chat Lab services are configured by the Unreal integration");
     }

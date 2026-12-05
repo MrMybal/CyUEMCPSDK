@@ -2,7 +2,9 @@ param(
  [string]$SDKRoot=(Join-Path $PSScriptRoot '../../CyMCPSDK'),
  [string]$CyUIRoot=(Join-Path $PSScriptRoot '../../CyImgui_Interface'),
  [string]$Configuration='Release', [string]$SDKRevision, [string]$CyUIRevision, [string]$CurlRoot,
- [switch]$SkipTests, [switch]$KeepBuildFiles
+ [switch]$SkipTests, [switch]$KeepBuildFiles,
+ [bool]$CodeMode=$true, [switch]$Insight, [string]$QuickJSRoot, [string]$CyInsightSource,
+ [ValidateRange(1,32)][int]$TestParallel=4
 )
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot -Parent
@@ -40,6 +42,10 @@ $Build=Join-Path $Root 'Builds/Native'
 try {
 $Testing=if($SkipTests){'OFF'}else{'ON'}
 $Configure=@('-S',"$Root/Native",'-B',$Build,'-G','Visual Studio 17 2022','-A','x64',"-DCYMCP_SOURCE_DIR=$SDKRoot","-DCYMCP_CYUI_SOURCE_DIR=$CyUIRoot","-DBUILD_TESTING=$Testing")
+$Configure+="-DCYMCP_BUILD_CODE_MODE=$(if($CodeMode){'ON'}else{'OFF'})"
+$Configure+="-DCYMCP_ENABLE_INSIGHT=$(if($Insight){'ON'}else{'OFF'})"
+if($QuickJSRoot){$Configure+="-DCYMCP_QUICKJS_SOURCE_DIR=$((Resolve-Path -LiteralPath $QuickJSRoot).Path)"}
+if($CyInsightSource){$Configure+="-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=$((Resolve-Path -LiteralPath $CyInsightSource).Path)"}
 if($CurlRoot){$Configure+="-DCURL_ROOT=$CurlRoot"}
 & $CMake @Configure
 if($LASTEXITCODE){throw 'Native configure failed'}
@@ -48,7 +54,7 @@ if($LASTEXITCODE){throw 'Native compilation failed'}
 $Curl=Get-Content -LiteralPath "$Build/curl-$Configuration.json" -Raw | ConvertFrom-Json
 $CurlHash=(Get-FileHash -LiteralPath $Curl.library -Algorithm SHA256).Hash.ToLowerInvariant()
 if (!$SkipTests) {
- & (Join-Path (Split-Path $CMake) 'ctest.exe') --test-dir $Build -C $Configuration --output-on-failure
+ & (Join-Path (Split-Path $CMake) 'ctest.exe') --test-dir $Build -C $Configuration --parallel $TestParallel --output-on-failure
  if($LASTEXITCODE){throw 'Native tests failed'}
 }
 if((Get-CleanHead $SDKRoot) -ne $SDKCommit -or (Get-CleanHead $CyUIRoot) -ne $CyUICommit){
@@ -56,6 +62,9 @@ if((Get-CleanHead $SDKRoot) -ne $SDKCommit -or (Get-CleanHead $CyUIRoot) -ne $Cy
 }
 & $CMake --install $Build --config $Configuration --prefix "$Root/Plugins/CyUEMCPSDK" --component Native
 if($LASTEXITCODE){throw 'Native staging failed'}
+if(!$Insight -and (Test-Path -LiteralPath "$ThirdParty/CyInsightLib.dll")){
+ Remove-Item -LiteralPath "$ThirdParty/CyInsightLib.dll" -Force
+}
 $Catalogue=Join-Path $Root 'Plugins/CyUEMCPSDK/Resources/Connectors/providers.json'
 & "$Build/$Configuration/CyUECatalog.exe" $Catalogue
 if($LASTEXITCODE){throw 'Provider catalogue generation failed'}
@@ -75,13 +84,17 @@ $UIHashes=[ordered]@{}
 foreach($File in @('examples/chat_app/main.cpp','examples/chat_app/application.hpp','examples/chat_app/workspace_ui.hpp','examples/chat_app/attachments.hpp','examples/chat_app/clipboard.hpp','src/chat_panel.cpp','src/chat_controller.cpp')) {
  $UIHashes[$File]=(Get-FileHash -LiteralPath (Join-Path $SDKRoot $File) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;http_transport='libcurl-static';curl_version=$Curl.version;curl_library_sha256=$CurlHash;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
+[ordered]@{ui_sources=$UIHashes;integration_version=$IntegrationVersion;sdk_commit=$SDKCommit;sdk_version=$SDKVersion;cyui_commit=$CyUICommit;cyui_version=$CyUIVersion;code_mode_compiled=$CodeMode;quickjs_revision=$(if($CodeMode){'d7215b0ad3fc2c562e8317fd9bca058fd4863804'}else{$null});insight_enabled=[bool]$Insight;insight_revision=$(if($Insight){'bc844721f2c1be0d037cc506be4f7d0d921329a4'}else{$null});http_transport='libcurl-static';curl_version=$Curl.version;curl_library_sha256=$CurlHash;host_addition='active-unreal-editor-capture';interface='upstream-chat-lab'} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $VersionFile -Encoding utf8
 New-Item -ItemType Directory -Path "$Root/Reports/Tools" -Force | Out-Null
 foreach($Tool in @('CyUEEditorCheck.exe','CyUEMCPRelay.exe')){
  if(Test-Path -LiteralPath "$Build/$Configuration/$Tool"){
   Copy-Item -LiteralPath "$Build/$Configuration/$Tool" -Destination "$Root/Reports/Tools/$Tool" -Force
  }
 }
+# Developer tools link the same optional shared tracing runtime as the application.
+$ToolInsight=Join-Path $Root 'Reports/Tools/CyInsightLib.dll'
+if($Insight){Copy-Item -LiteralPath "$ThirdParty/CyInsightLib.dll" -Destination $ToolInsight -Force}
+elseif(Test-Path -LiteralPath $ToolInsight){Remove-Item -LiteralPath $ToolInsight -Force}
 $LegacyRelay=Join-Path $NativeResources 'Win64/CyUEMCPRelay.exe'
 if(Test-Path -LiteralPath $LegacyRelay -PathType Leaf){Remove-Item -LiteralPath $LegacyRelay -Force}
 Write-Output 'Native runtime and notices staged. Developer executables are under Reports/Tools.'

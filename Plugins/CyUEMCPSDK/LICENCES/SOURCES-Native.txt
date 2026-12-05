@@ -8,7 +8,7 @@ CyMCPSDK (MIT)
 https://github.com/MrMybal/CyMCPSDK
 https://github.com/MrMybal/CyMCPSDK/blob/main/Docs/Integration.md
 
-CyUI 1.2.0 (MIT)
+CyUI 1.3.0 (MIT)
 https://github.com/MrMybal/CyUI
 https://github.com/MrMybal/CyUI/blob/main/docs/AI_GUIDE.md
 
@@ -27,11 +27,16 @@ HTTP(S) clients use statically linked libcurl; see curl-COPYING.txt.
 https://curl.se/libcurl/
 The validated Windows build uses Schannel and Windows system libraries for TLS.
 Custom curl builds require the notices for any additional linked dependencies.
-The Linux x86_64 host statically links SDL3 3.4.16 (zlib), its ImGui SDL backend (MIT),
+The Linux x86_64 host statically links SDL3 3.4.2 (zlib), its ImGui SDL backend (MIT),
 stb (see the complete dual-licence notice), and libstdc++/libgcc with the GCC runtime exception.
 See SDL3-zlib.txt, ImGuiSDL3-MIT.txt, stb.txt and GCC-Runtime.txt.
-https://github.com/libsdl-org/SDL/tree/release-3.4.16
+https://github.com/libsdl-org/SDL/tree/release-3.4.2
 Linux curl uses system OpenSSL 3; its shared libraries and glibc remain system prerequisites.
 Resources/Native/Versions_Linux.json records the ELF hash and minimum required glibc version.
 The custom 0.2.1 Assimp/Media Foundation preview implementation has been retired;
 its historical notices remain in the 0.2.1 Git/release artifacts.
+
+Embedded Code Mode: QuickJS-NG 0.18.0 (MIT), revision d7215b0ad3fc2c562e8317fd9bca058fd4863804; see QuickJS-NG-MIT.txt.
+https://github.com/quickjs-ng/quickjs
+Instrumented builds: shared CyInsightLib 0.1.1 (MIT), revision bc844721f2c1be0d037cc506be4f7d0d921329a4; see CyInsightLib-MIT.txt.
+https://github.com/MrMybal/CyInsightLib

@@ -36,6 +36,8 @@ int main(int argc, char** argv) {
         CyNativeHost host{sizeof(CyNativeHost), 1, nullptr, operation}; char* error = nullptr;
         Json config{{"storage", path_utf8(storage)}, {"project", path_utf8(storage)}, {"operations", Json::array({{{"id", "ue_fixture"}, {"description", "Native test"}, {"inputSchema", {{"type", "object"}, {"additionalProperties", false}}}, {"outputSchema", {{"type", "object"}}}}})}};
         const auto descriptor = storage / "editor.json";
+        // Keep the legacy catalogue contract covered independently of the 0.8 gateway suite.
+        config["app_commands"] = {{"deferred_tools", false}};
         config["connection_file"] = path_utf8(descriptor);
         config["profiles"] = Json::array({{{"id", "fixture"}, {"name", "Fixture API"}, {"provider", "openai-compatible"}, {"model", "fixture-model"}, {"access", "read-only"}, {"settings", {{"base_url", "http://127.0.0.1:" + std::to_string(port) + "/v1"}}}}});
         config["operations"][0]["outputSchema"]["properties"] = {{"path", {{"type", "string"}, {"x-cy-kind", "File"}}}};

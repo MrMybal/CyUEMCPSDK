@@ -11,6 +11,41 @@ Json checked(McpClient& client, const std::string& name, const Json& params) {
 }
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--sdk080-check") {
+            std::ifstream file(std::filesystem::u8path(argv[2]));
+            const Json info = Json::parse(file);
+            McpClient client(info.at("url"), info.value("token", std::string())); client.connect();
+            const auto advertised = client.list_tools();
+            const bool code = std::any_of(advertised.begin(), advertised.end(), [](const auto& t) { return t.at("name") == "cy_tools_execute"; });
+            if (advertised.size() != (code ? 6 : 5)) throw Error("CheckFailed", "Expected a compact native gateway");
+            const auto groups = checked(client, "cy_tools_search", {{"view", "categories"}});
+            if (groups.at("total_functions").get<int>() < 60) throw Error("CheckFailed", "Unreal business operations disappeared");
+            const auto functions = checked(client, "cy_tools_search", {{"category", "ue_reflection"}});
+            if (functions.at("tools").size() != 6) throw Error("CheckFailed", "Reflection category is incomplete");
+            checked(client, "cy_tools_describe", {{"name", "ue_reflection.describe"}});
+            const std::string function = "/Script/CyUEHostDemo.CyUECoverageFixture:Measure";
+            const auto result = checked(client, "cy_tools_call", {{"name", "ue_reflection.describe"}, {"arguments", {{"path", function}}}});
+            if (result.at("parameters").size() != 4) throw Error("CheckFailed", "Native function schema missing");
+            const auto links = checked(client, "cy_tools_search", {{"view", "documentation"}, {"kind", "ai"}});
+            const auto guide = links.at("documentation").at(0);
+            if (!guide.at("readable").get<bool>()) throw Error("CheckFailed", "Application guide is not readable");
+            const auto text = checked(client, "cy_resources_read", {{"uri", guide.at("uri")}});
+            if (text.dump().find("CyUEMCPSDK agent guide") == std::string::npos) throw Error("CheckFailed", "Application guide content missing");
+            const Json filter{{"text", "parameters"}, {"ignore_case", true}, {"limit", 1}, {"context_lines", 1}};
+            auto grep = checked(client, "cy_tools_call", {{"name", "ue_reflection.describe"}, {"arguments", {{"path", function}}}, {"grep", filter}});
+            if (grep.at("matches").empty()) throw Error("CheckFailed", "Native result grep failed");
+            if (grep.contains("nextCursor")) {
+                auto next = filter; next["uri"] = grep.at("resource").at("uri"); next["cursor"] = grep.at("nextCursor");
+                checked(client, "cy_resources_grep", next);
+            }
+            if (code) {
+                const auto chain = checked(client, "cy_tools_execute", {{"code", "const t=await tools.call('ue_reflection.search',{filter:'CyUECoverageFixture',kind:'class'}); const d=await tools.call('ue_reflection.describe',{path:input.function}); return {types:t.types.length,parameters:d.parameters.length};"}, {"input", {{"function", function}}}});
+                if (chain.at("calls") != 2 || chain.at("result").at("types").get<int>() < 1 || chain.at("result").at("parameters") != 4)
+                    throw Error("CheckFailed", "Embedded Unreal API chain failed");
+            }
+            std::cout << Json{{"sdk080", true}, {"code_mode", code}, {"functions", groups.at("total_functions")}, {"documentation", true}, {"paged_grep", true}}.dump() << '\n';
+            return 0;
+        }
         if (argc == 3 && std::string_view(argv[1]) == "--chat-fixture")
             return run_chat_fixture(std::filesystem::u8path(argv[2]));
         if (argc == 3 && std::string_view(argv[1]) == "--verify-demo-history") {
@@ -101,7 +136,12 @@ int main(int argc, char** argv) {
         if (!relay_path.empty()) {
             ProcessOptions process; process.executable = std::filesystem::u8path(relay_path); process.arguments = {"--editor", argv[1]};
             McpClient relay(process); relay.connect();
-            if (checked(relay, "ue_get_context", Json::object()).at("engineVersion") != context.at("engineVersion")) throw Error("CheckFailed", "Native stdio relay returned the wrong editor");
+            const auto relayed_tools = relay.list_tools();
+            const bool gateway = std::any_of(relayed_tools.begin(), relayed_tools.end(), [](const auto& t) { return t.at("name") == "cy_tools_call"; });
+            const auto relayed_context = gateway
+                ? checked(relay, "cy_tools_call", {{"name", "ue_editor.get_context"}, {"arguments", Json::object()}})
+                : checked(relay, "ue_get_context", Json::object());
+            if (relayed_context.at("engineVersion") != context.at("engineVersion")) throw Error("CheckFailed", "Native stdio relay returned the wrong editor");
             report["nativeStdioRelay"] = true;
             const auto cli = [&](std::vector<std::string> args, int expected) {
                 auto options = process;

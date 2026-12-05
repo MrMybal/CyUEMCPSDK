@@ -107,7 +107,15 @@ bool FCyNativeRuntime::Start(FString& Error) {
 #else
     Error = TEXT("The assistant requires a Windows or Linux Editor host."); return false;
 #endif
+#if PLATFORM_WINDOWS
+    // Resolve the shared optional runtime next to this owning plugin's library.
+    const FString NativeDirectory = FPaths::GetPath(Path);
+    FPlatformProcess::PushDllDirectory(*NativeDirectory);
+#endif
     Library = FPlatformProcess::GetDllHandle(*Path);
+#if PLATFORM_WINDOWS
+    FPlatformProcess::PopDllDirectory(*NativeDirectory);
+#endif
     if (!Library) { Error = TEXT("Native CyMCPSDK/CyUI library missing. Build Scripts/BuildNative.ps1 and package the ThirdParty directory."); return false; }
 #define CY_LOAD(Member, Name) Member = reinterpret_cast<decltype(Member)>(FPlatformProcess::GetDllExport(Library, TEXT(Name))); if (!Member) { Error = TEXT("Native ABI export missing: ") TEXT(Name); return false; }
     CY_LOAD(ABI, "cyue_abi_version"); CY_LOAD(Create, "cyue_service_create"); CY_LOAD(Destroy, "cyue_service_destroy");
@@ -119,6 +127,7 @@ bool FCyNativeRuntime::Start(FString& Error) {
     // Project-local user storage isolates profiles/tasks from other projects and plugins.
     Config->SetStringField(TEXT("storage"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyUEMCPSDK/Native")));
     Config->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
+    Config->SetStringField(TEXT("documentation_root"), FPaths::ConvertRelativePathToFull(FPaths::GetPath(Path) / TEXT("Documentation")));
     Config->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe());
     Config->SetArrayField(TEXT("profiles"), MigrateProfiles());
     FString AccessProfile;

@@ -4,6 +4,7 @@
 #include <cymcp/chat_ui.hpp>
 #include <cymcp/local.hpp>
 #include <cymcp/mcp.hpp>
+#include "tool_surface.hpp"
 #include <fstream>
 #include <set>
 namespace cyue {
@@ -31,8 +32,13 @@ struct Service {
     std::shared_ptr<ProviderRegistry> providers = std::make_shared<ProviderRegistry>();
     std::shared_ptr<ChangeFeed> changes = std::make_shared<ChangeFeed>();
     std::shared_ptr<Registry> operations;
+    Json tool_settings = Json::object();
+    std::filesystem::path documentation_root;
+    std::shared_ptr<ToolSurface> surface;
+    std::vector<std::weak_ptr<ToolSurface>> tool_surfaces;
     std::vector<std::pair<std::weak_ptr<Registry>, std::weak_ptr<Task>>> chat_registries;
     std::shared_ptr<McpServer> mcp;
+    std::shared_ptr<McpServer> legacy_mcp;
     std::unique_ptr<LocalHttpServer> server;
     std::map<std::string, std::shared_ptr<Task>> tasks;
     std::unique_ptr<LocalEngine> local;
@@ -44,6 +50,7 @@ struct Service {
     ~Service();
     std::shared_ptr<Task> task(const std::string& owner);
     std::shared_ptr<Registry> registry(std::shared_ptr<Task> = {});
+    std::shared_ptr<ToolSurface> make_surface(std::shared_ptr<const Registry>);
     void refresh_operations(Json descriptions);
     void register_operation(Registry&, const Json&, const std::shared_ptr<Task>&, bool replace = false);
     Json call(const Json&, const CallContext&);
