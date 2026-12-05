@@ -1,5 +1,9 @@
 # Asset inspection and native Blueprint graph editing
 
+For complete reflected signatures, structured property access, typed function/macro signatures,
+additional K2 nodes and animation state-machine editing, see [ReflectionTools.md](ReflectionTools.md).
+The seven operations documented below preserve their original bounded behavior.
+
 The Editor bridge registers seven native tools before the SDK takes its operation catalog snapshot.
 They use the existing authenticated service, game-thread dispatch and modification permission.
 CyMCPSDK and CyUI remain C++; Unreal Python is optional. No external interpreter or new interface

@@ -48,6 +48,7 @@ La compilation native Windows place le CLI facultatif et le relais stdio dans `R
 
 ## Outils Editor et intégration dans un plugin
 
+- [Réflexion C++ et édition étendue](Docs/ReflectionTools.md) : découverte des types et signatures, propriétés structurées, appels natifs et extensions Blueprint, matériaux et Niagara.
 - [Assets et Blueprints](Docs/BlueprintTools.md) : inspection et modifications transactionnelles de graphes K2.
 - [Niveaux, acteurs et Niagara](Docs/WorldNiagaraTools.md) : cartes, acteurs, composants, paramètres et piles Niagara.
 - [Matériaux et instances](Docs/MaterialTools.md) : inspection de graphes, modifications de base et surcharges typées.

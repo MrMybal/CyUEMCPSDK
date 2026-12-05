@@ -38,7 +38,7 @@ foreach($Version in $Versions){ try {
  $LegacyRelay=Join-Path $Build 'Plugins/CyUEMCPSDK/Resources/Native/Win64/CyUEMCPRelay.exe'
  if(Test-Path -LiteralPath $LegacyRelay -PathType Leaf){Remove-Item -LiteralPath $LegacyRelay -Force}
  New-Item -ItemType Directory -Force "$Build/Source/CyUEHostDemo" | Out-Null
- Copy-Item -Path "$Root/Examples/CyUEHostDemo/*.cs","$Root/Examples/CyUEHostDemo/*.cpp" -Destination "$Build/Source/CyUEHostDemo" -Force
+ Copy-Item -Path "$Root/Examples/CyUEHostDemo/*.cs","$Root/Examples/CyUEHostDemo/*.cpp","$Root/Examples/CyUEHostDemo/*.h" -Destination "$Build/Source/CyUEHostDemo" -Force
  Copy-Item -LiteralPath "$Root/Examples/CyUEHostDemo/TEST-MANUEL.txt" -Destination $Build -Force
  if(!(Test-Path -LiteralPath "$Build/CyUEHost.uproject")){'{"FileVersion":3,"Modules":[{"Name":"CyUEHost","Type":"Runtime","LoadingPhase":"Default"},{"Name":"CyUEHostDemo","Type":"Editor","LoadingPhase":"PostEngineInit"}],"Plugins":[{"Name":"CyUEMCP","Enabled":true}]}' | Set-Content "$Build\CyUEHost.uproject" -Encoding utf8}
  if($DisableNiagara -or $EnableNiagara) {

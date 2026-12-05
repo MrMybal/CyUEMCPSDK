@@ -1,5 +1,6 @@
 #include "CyUEAssetTools.h"
 #include "CyUERegistry.h"
+#include "CyUEReflectionTools.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "EdGraph/EdGraph.h"
@@ -130,6 +131,7 @@ FObject Type(const FEdGraphPinType& T) {
 }
 FObject NodeInfo(UEdGraphNode* Node) {
     auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("node"), Guid(Node->NodeGuid)); O->SetStringField(TEXT("class"), Node->GetClass()->GetPathName());
+    O->SetStringField(TEXT("object"), Node->GetPathName());
     O->SetStringField(TEXT("title"), Node->GetNodeTitle(ENodeTitleType::ListView).ToString()); O->SetNumberField(TEXT("x"), Node->NodePosX); O->SetNumberField(TEXT("y"), Node->NodePosY);
     O->SetBoolField(TEXT("canDelete"), Node->CanUserDeleteNode()); O->SetStringField(TEXT("comment"), Node->NodeComment.Left(2048));
     FValues Pins;
@@ -149,7 +151,7 @@ FCyUEResult InspectBlueprint(const FCyUEContext&, const FObject& P) {
     O->SetStringField(TEXT("parentClass"), BP->ParentClass ? BP->ParentClass->GetPathName() : FString());
     O->SetStringField(TEXT("generatedClass"), BP->GeneratedClass ? BP->GeneratedClass->GetPathName() : FString()); O->SetNumberField(TEXT("status"), BP->Status);
     FValues GraphValues; TArray<UEdGraph*> Graphs; BP->GetAllGraphs(Graphs);
-    for (auto* G : Graphs) if (G) { auto V = MakeShared<FJsonObject>(); V->SetStringField(TEXT("graph"), Guid(G->GraphGuid)); V->SetStringField(TEXT("name"), G->GetName()); V->SetNumberField(TEXT("nodes"), G->Nodes.Num()); V->SetStringField(TEXT("schema"), G->GetSchema() ? G->GetSchema()->GetClass()->GetPathName() : FString()); Push(GraphValues, V); }
+    for (auto* G : Graphs) if (G) { auto V = MakeShared<FJsonObject>(); V->SetStringField(TEXT("graph"), Guid(G->GraphGuid)); V->SetStringField(TEXT("object"), G->GetPathName()); V->SetStringField(TEXT("name"), G->GetName()); V->SetNumberField(TEXT("nodes"), G->Nodes.Num()); V->SetStringField(TEXT("schema"), G->GetSchema() ? G->GetSchema()->GetClass()->GetPathName() : FString()); Push(GraphValues, V); }
     FValues Variables; for (const auto& Var : BP->NewVariables) { auto V = MakeShared<FJsonObject>(); V->SetStringField(TEXT("name"), Var.VarName.ToString()); V->SetObjectField(TEXT("type"), Type(Var.VarType)); V->SetStringField(TEXT("default"), Var.DefaultValue.Left(2048)); Push(Variables, V); }
     O->SetArrayField(TEXT("graphs"), GraphValues); O->SetArrayField(TEXT("variables"), Variables); return FCyUEResult::Ok(O);
 }
@@ -167,7 +169,7 @@ FCyUEResult Functions(const FCyUEContext&, const FObject& P) {
     const FString Filter = String(P, TEXT("filter")); TArray<UFunction*> Found;
     for (TFieldIterator<UFunction> It(Class, EFieldIteratorFlags::IncludeSuper); It; ++It) if (It->HasAnyFunctionFlags(FUNC_BlueprintCallable | FUNC_BlueprintPure) && !It->HasAnyFunctionFlags(FUNC_Delegate) && (Filter.IsEmpty() || It->GetName().Contains(Filter))) Found.Add(*It);
     Found.Sort([](const UFunction& A, const UFunction& B) { return A.GetPathName() < B.GetPathName(); }); FValues Values;
-    for (int32 I = Offset; I < Found.Num() && I - Offset < Limit; ++I) { auto V = MakeShared<FJsonObject>(); V->SetStringField(TEXT("function"), Found[I]->GetPathName()); V->SetStringField(TEXT("name"), Found[I]->GetName()); V->SetBoolField(TEXT("pure"), Found[I]->HasAnyFunctionFlags(FUNC_BlueprintPure)); V->SetBoolField(TEXT("static"), Found[I]->HasAnyFunctionFlags(FUNC_Static)); Push(Values, V); }
+    for (int32 I = Offset; I < Found.Num() && I - Offset < Limit; ++I) Push(Values, CyUEReflectionTools::DescribeFunction(Found[I]));
     auto O = MakeShared<FJsonObject>(); O->SetArrayField(TEXT("functions"), Values); O->SetNumberField(TEXT("total"), Found.Num()); O->SetNumberField(TEXT("offset"), Offset); return FCyUEResult::Ok(O);
 }
 UEdGraphNode* Node(UEdGraph* G, const FString& Id) { FGuid Key; if (!FGuid::Parse(Id, Key)) return nullptr; for (UEdGraphNode* N : G->Nodes) if (N && N->NodeGuid == Key) return N; return nullptr; }
