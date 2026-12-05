@@ -151,6 +151,14 @@ bool FCyAnimationFamilyTest::RunTest(const FString&)
         TestTrue(TEXT("Sequence Player was added to the real pose graph"), Edited.Value && Graph->Nodes.Num() == OldCount + 1);
         GEditor->UndoTransaction();
         TestEqual(TEXT("Undo removed the new Sequence Player"), Graph->Nodes.Num(), OldCount);
+        auto Args = MakeShared<FJsonObject>(); Args->SetStringField(TEXT("asset"), Blueprint->GetPathName()); Args->SetStringField(TEXT("graph"), Graph->GraphGuid.ToString(EGuidFormats::DigitsWithHyphens)); Args->SetStringField(TEXT("kind"), TEXT("state_machine")); Args->SetStringField(TEXT("name"), TEXT("Movement"));
+        auto Machine = FCyUEMCPCoreModule::Get().Registry.Execute(TEXT("ue_blueprint_node_add"), {}, Args, true);
+        TestTrue(TEXT("Native state machine node creates its nested graph"), Machine.Value && Machine.Value->GetArrayField(TEXT("subgraphs")).Num() == 1);
+        if (Machine.Value && Machine.Value->GetArrayField(TEXT("subgraphs")).Num()) {
+            Args->SetStringField(TEXT("graph"), Machine.Value->GetArrayField(TEXT("subgraphs"))[0]->AsObject()->GetStringField(TEXT("graph"))); Args->SetStringField(TEXT("kind"), TEXT("state")); Args->SetStringField(TEXT("name"), TEXT("Idle"));
+            auto AddedState = FCyUEMCPCoreModule::Get().Registry.Execute(TEXT("ue_blueprint_node_add"), {}, Args, true);
+            TestTrue(TEXT("Native animation state creates its pose subgraph"), AddedState.Value && AddedState.Value->GetArrayField(TEXT("subgraphs")).Num() == 1);
+        }
     }
 #endif
     return !HasAnyErrors();

@@ -23,7 +23,7 @@ foreach($Pair in @(@('NativeAlpha','AlphaAI'),@('NativeBeta','BetaAI'))){
  } else { & "$PSScriptRoot/EmbedEditor.ps1" -PluginPath $Plugin -Prefix $Pair[1] }
 }
 # Rebuild generated host sources after the fixture dependency modules exist.
-Copy-Item -Path "$Root/Examples/CyUEHostDemo/*.cs","$Root/Examples/CyUEHostDemo/*.cpp" -Destination "$Project/Source/CyUEHostDemo" -Force
+Copy-Item -Path "$Root/Examples/CyUEHostDemo/*.cs","$Root/Examples/CyUEHostDemo/*.cpp","$Root/Examples/CyUEHostDemo/*.h" -Destination "$Project/Source/CyUEHostDemo" -Force
 $Descriptor=Get-Content -LiteralPath "$Project/CyUEHost.uproject" -Raw | ConvertFrom-Json
 $Descriptor.Plugins=@($Descriptor.Plugins | Where-Object { $_.Name -notin @('NativeAlpha','NativeBeta') })+@(@{Name='NativeAlpha';Enabled=$true},@{Name='NativeBeta';Enabled=$true})
 $Descriptor | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$Project/CyUEHost.uproject" -Encoding utf8

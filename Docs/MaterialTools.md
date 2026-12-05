@@ -1,5 +1,9 @@
 # Native Material and MaterialInstance tools
 
+The newer [material graph extensions](ReflectionTools.md#materials-and-niagara) also support
+Material Functions, concrete expression classes and indexed static-switch overrides. The five
+operations below retain their original scope.
+
 These tools use the existing Editor registry, authentication and mutation permissions. They run on
 the game thread and can be called through MCP, C++, or Unreal's existing EditorTools.call_tool Python
 helper. Material and MaterialInstance have independent availability preferences in ue_supports_list.

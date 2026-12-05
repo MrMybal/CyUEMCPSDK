@@ -1,5 +1,9 @@
 # Native world, actor and Niagara tools
 
+The newer [reflection and graph extensions](ReflectionTools.md) add structured properties,
+renderer/simulation-stage editing and existing source/scratch/Custom HLSL graph editing. The
+limitations below describe the original world and stack adapters.
+
 These operations live in the Editor bridge and use its existing authenticated SDK registry and
 game-thread dispatch. C++ implements the operations. MCP and Unreal's optional embedded Python
 call the same implementation through the owning integration's EditorTools.call_tool helper.

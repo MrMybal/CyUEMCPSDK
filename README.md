@@ -51,6 +51,7 @@ The Windows native build puts the optional CLI and stdio relay in `Reports/Tools
 
 ## Editor tools and plugin embedding
 
+- [C++ reflection and extended editing](Docs/ReflectionTools.md) discovers live types, signatures and structured properties, with native function calls and additional Blueprint, material and Niagara editing.
 - [Assets and Blueprints](Docs/BlueprintTools.md) includes asset inspection and transactional K2 graph editing.
 - [Levels, actors and Niagara](Docs/WorldNiagaraTools.md) covers maps, actors, components, Niagara parameters and stack editing.
 - [Materials and material instances](Docs/MaterialTools.md) covers graph inspection, basic graph edits and typed overrides.

@@ -1,10 +1,15 @@
 #include "CyUEBridge.h"
 #include "CyUEPython.h"
 #include "CyUEAssetTools.h"
+#include "CyUEReflectionTools.h"
+#include "CyUEBlueprintExtensions.h"
 #include "CyUELevelTools.h"
 #include "CyUENiagaraTools.h"
+#include "CyUENiagaraExtensions.h"
+#include "CyUENiagaraGraphExtensions.h"
 #include "CyUEEditorSupports.h"
 #include "CyUEMaterialTools.h"
+#include "CyUEMaterialGraphExtensions.h"
 #include "CyUESpecializedTools.h"
 #include "Async/Async.h"
 #include "HAL/PlatformProcess.h"
@@ -158,10 +163,15 @@ void UnregisterEditorTools()
 {
     CyUEEditorSupports::Unregister();
     CyUEPython::Unregister();
+    CyUEReflectionTools::Unregister();
+    CyUEBlueprintExtensions::Unregister();
     CyUEAssetTools::Unregister();
     CyUELevelTools::Unregister();
     CyUENiagaraTools::Unregister();
+    CyUENiagaraExtensions::Unregister();
+    CyUENiagaraGraphExtensions::Unregister();
     CyUEMaterialTools::Unregister();
+    CyUEMaterialGraphExtensions::Unregister();
     CyUESpecializedTools::Unregister();
 }
 }
@@ -170,9 +180,14 @@ bool FCyUEBridgeModule::Start() {
     check(IsInGameThread()); if (Runtime) return true;
     UnregisterEditorTools();
     CyUEAssetTools::Register();
+    CyUEReflectionTools::Register();
+    CyUEBlueprintExtensions::Register();
     CyUELevelTools::Register();
     CyUENiagaraTools::Register();
+    CyUENiagaraExtensions::Register();
+    CyUENiagaraGraphExtensions::Register();
     CyUEMaterialTools::Register();
+    CyUEMaterialGraphExtensions::Register();
     CyUESpecializedTools::Register();
     CyUEPython::Register();
     CyUEEditorSupports::Register();

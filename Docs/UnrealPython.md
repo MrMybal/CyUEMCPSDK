@@ -1,5 +1,9 @@
 # Unreal embedded Python — 0.2.3
 
+The current [C++ reflection extensions](ReflectionTools.md) expose live type discovery, full function
+signatures, typed structured properties and native reflected calls through the same Python helper
+and MCP registry. They complement Unreal's own Python API without installing an external interpreter.
+
 The native [asset/Blueprint tools](BlueprintTools.md) extend this bridge with graph inspection and
 transactional editing. Call them through the same prefixed EditorTools.call_tool helper; Python is
 not required to use them through MCP.
