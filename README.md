@@ -2,7 +2,7 @@
 
 [Français](README.fr.md) · [English manual](Documentation/Documentation.html#/en/overview) · [Manuel français](Documentation/Documentation.html#/fr/overview)
 
-CyUEMCPSDK integrates **CyMCPSDK 0.7.5 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.2**.
+CyUEMCPSDK integrates **CyMCPSDK 0.8.0 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.2**.
 
 Start with the [offline quickstart](Documentation/Documentation.html#/en/quickstart), follow the [editor capture tutorial](Documentation/Documentation.html#/en/capture), or open the [troubleshooting guide](Documentation/Documentation.html#/en/troubleshooting). Download/copy the complete `Documentation/` directory and open `Documentation.html` directly from disk; GitHub's file view does not run the reader. The manual uses **CyDoc 0.2.0** and has complete English and French editions. In the assistant, **F1 → Open full manual** opens the copy beside the owning native library. Detailed source guides below retain their existing addresses.
 
@@ -10,7 +10,7 @@ Windows Editor is validated on eight Unreal versions. The Linux native library p
 
 ## Try the UE 5.3 Windows demo
 
-Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer and a static Windows x64 libcurl CMake package. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. The current SDK is 0.7.5. Linux builds use [BuildNativeLinux.sh](Scripts/BuildNativeLinux.sh); see [Linux prerequisites and validation](Docs/LinuxEditor.md). Adjust the paths to your checkouts, curl and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
+Build with Visual Studio 2022 C++ tools, the Windows SDK, CMake 3.24 or newer and a static Windows x64 libcurl CMake package. Use sibling checkouts of [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) and [CyUI](https://github.com/MrMybal/CyUI) with the SDK revision and CyUI version listed in the build guide. The current SDK is 0.8.0. Linux builds use [BuildNativeLinux.sh](Scripts/BuildNativeLinux.sh); see [Linux prerequisites and validation](Docs/LinuxEditor.md). Adjust the paths to your checkouts, curl and Unreal installations. [SDK build and provenance guide](Docs/SDK070.md)
 
 ```powershell
 ./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
@@ -47,7 +47,7 @@ $env:CYUEMCP_MCP_TOKEN = (Get-Content -LiteralPath $Connection -Raw | ConvertFro
 ./Scripts/WriteMCPConfig.ps1 -EditorConnection $Connection -Output ./mcp.local.json
 ```
 
-The Windows native build puts the optional CLI and stdio relay in `Reports/Tools`; Linux builds produce them in `Builds/NativeLinux`. Plugin packages ship the host DLL or `.so` and use HTTP by default. Compatible chat providers use on-demand discovery for catalogues above 32 tools. External clients can enumerate every tool in their selected instance. [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
+The Windows native build puts the optional CLI and stdio relay in `Reports/Tools`; Linux builds produce them in `Builds/NativeLinux`. Plugin packages ship the host DLL or `.so` and use HTTP by default. External MCP clients and compatible chat providers use on-demand discovery, categories and native result grep. Optional embedded Code Mode chains calls locally, and an optional documentation index exposes explicitly readable guides. [0.8.0 configuration and examples](Docs/SDK080.md) [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
 
 ## Editor tools and plugin embedding
 

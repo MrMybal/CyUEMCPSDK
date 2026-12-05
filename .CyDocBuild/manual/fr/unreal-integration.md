@@ -4,14 +4,14 @@ title: Embarquer l’assistant dans votre plugin
 description: Compiler les composants épinglés, générer un seul module Editor isolé et réutiliser les outils du produit.
 section: Développeurs de plugins
 order: 5
-sourceRevision: 1
+sourceRevision: 2
 previous: overview
 next: integration
 ---
 
 ## Compiler les composants natifs épinglés {#build}
 
-CyUEMCPSDK 0.7.2 épingle CyMCPSDK 0.7.5 à `6159f5bc5375f275f5f924871035f8c725532128` et CyUI à `14e1c6f02e4ac779c9cb12e9e83e4cc9c134cade`. `Resources/Native/Versions.json` consigne versions, révisions et empreintes de l’interface réelles. Utilisez des checkouts amont propres, sans modifier ni dupliquer leur interface pour l’hôte.
+CyUEMCPSDK 0.7.2 épingle CyMCPSDK 0.8.0 à `ba03f643fd8173f9aae4e0b1b0e9c313300fe3a5` et CyUI à `03efee03aaae4fc21321db2ef2808c2301107070`. `Resources/Native/Versions.json` consigne versions, révisions et empreintes de l’interface réelles. Utilisez des checkouts amont propres, sans modifier ni dupliquer leur interface pour l’hôte.
 
 ```powershell
 ./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl

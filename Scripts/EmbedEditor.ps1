@@ -157,6 +157,8 @@ public class $ModuleName : ModuleRules {
   string Native=Path.GetFullPath(Path.Combine(ModuleDirectory,"../ThirdParty/${Prefix}SDK",NativeRelative));
   if(!File.Exists(Native)) throw new BuildException("Missing native SDK library for this Editor platform: "+Native);
   RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
+  string Insight=Path.Combine(Path.GetDirectoryName(Native),Target.Platform==UnrealTargetPlatform.Win64 ? "CyInsightLib.dll" : "libCyInsightLib.so");
+  if(File.Exists(Insight)) RuntimeDependencies.Add(Insight,StagedFileType.NonUFS);
   if(Directory.Exists(Resources)) foreach(string FilePath in Directory.GetFiles(Resources,"*",SearchOption.AllDirectories)){
    string Extension=Path.GetExtension(FilePath).ToLowerInvariant();
    if(Extension!=".exe" && Extension!=".msi") RuntimeDependencies.Add(FilePath,StagedFileType.NonUFS);

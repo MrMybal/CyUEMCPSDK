@@ -4,3 +4,4 @@ Plugins/CyUEMCPSDK/Resources/Assistant/THIRD_PARTY_NOTICES.txt -whitespace
 # Keep upstream license formatting intact.
 Plugins/CyUEMCPSDK/LICENCES/GCC-Runtime.txt -whitespace
 Plugins/CyUEMCPSDK/LICENCES/SDL3-zlib.txt -whitespace
+Plugins/CyUEMCPSDK/LICENCES/QuickJS-NG-MIT.txt -whitespace

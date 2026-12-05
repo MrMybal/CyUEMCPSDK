@@ -5,12 +5,12 @@ description: Choose an engine and distinguish compiled targets from validated ed
 section: Help
 parent: overview
 order: 8
-revision: 1
+revision: 2
 ---
 
 ## Platform scope {#platforms}
 
-CyUEMCPSDK 0.7.2 embeds CyMCPSDK 0.7.5. Source targets are UE 4.27 and 5.0–5.8. Rebuild Unreal modules for each engine/platform/build ID.
+CyUEMCPSDK 0.7.2 embeds CyMCPSDK 0.8.0. Source targets are UE 4.27 and 5.0–5.8. Rebuild Unreal modules for each engine/platform/build ID.
 
 | Target | Available evidence and limits |
 | --- | --- |

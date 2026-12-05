@@ -5,7 +5,7 @@ description: Trouver les outils disponibles, inspecter les identifiants et sépa
 section: Outils de l’éditeur
 parent: overview
 order: 4
-sourceRevision: 1
+sourceRevision: 2
 previous: permissions
 next: blueprint-tutorial
 ---
@@ -19,7 +19,7 @@ next: blueprint-tutorial
 | Inspecter un Material ou modifier les paramètres d’une instance | [Matériaux](doc:materials) |
 | Travailler avec PCG, animation, audio ou Control Rig | [Domaines spécialisés](doc:specialized) |
 
-Interrogez d’abord `ue_supports_list` si une famille manque. Les opérations indisponibles sont absentes du catalogue. Les transports de chat compatibles découvrent les schémas à la demande au-delà de 32 outils ; les clients externes peuvent énumérer le catalogue disponible complet de l’intégration choisie. Lisez le schéma réel plutôt que de deviner les arguments.
+Interrogez `ue_supports_list` (passerelle : `ue_support.list`) lorsqu'une famille manque. MCP et les transports de chat compatibles découvrent les catégories et chargent les seuls schémas nécessaires. Les adaptateurs indisponibles sont omis. Les appels HTTP directs conservent leurs anciens noms ; les [options hôtes](doc:runtime-options#unreal-gateway) peuvent rétablir le catalogue complet. Lisez le schéma réel avant tout appel.
 
 ## Suivre le cycle de modification {#workflow}
 

@@ -14,7 +14,7 @@ Providers/Local MCP/Logs/Help templates, `ChatPanel`, attachment image viewer, t
 adapter, model selection, message actions and history workflows are used as supplied. The build does
 not patch or copy those implementations into this repository. No SDK/CyUI checkout files are modified.
 
-The current SDK revision is `6159f5bc5375f275f5f924871035f8c725532128` (version 0.7.5).
+The current SDK revision is `ba03f643fd8173f9aae4e0b1b0e9c313300fe3a5` (version 0.8.0).
 `Resources/Native/Versions.json` records both upstream revisions and SHA-256 hashes of the actual UI sources.
 See [SDK integration](SDK070.md) for provider discovery, CLI and MCP behavior,
 and [the Linux Editor host](LinuxEditor.md) for its build and validation limits.

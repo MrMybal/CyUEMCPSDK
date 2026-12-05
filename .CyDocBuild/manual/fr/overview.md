@@ -4,7 +4,7 @@ title: CyUEMCPSDK dans Unreal Editor
 description: Utiliser le chat natif, les captures et les outils Unreal depuis un plugin ou un client MCP.
 section: Pour commencer
 order: 0
-sourceRevision: 20
+sourceRevision: 21
 previous:
 next: quickstart
 ---
@@ -30,7 +30,7 @@ CyUEMCPSDK intègre l’interface native officielle CyUI Chat Lab et le service 
 {"type":"flow","title":"Un registre commun d’opérations Unreal","description":"Le chat et les clients externes utilisent les mêmes opérations. Unreal exécute les traitements Editor sur son thread principal.","nodes":[{"id":"chat","label":"Chat Lab natif","x":0,"y":0},{"id":"mcp","label":"Client MCP externe","x":0,"y":150},{"id":"sdk","label":"Service CyMCPSDK et permissions","x":300,"y":70},{"id":"unreal","label":"Outils Unreal du plugin propriétaire","x":640,"y":70}],"edges":[{"from":"chat","to":"sdk"},{"from":"mcp","to":"sdk"},{"from":"sdk","to":"unreal"}]}
 ```
 
-L’intégration est en version **0.7.2** et son SDK natif en **0.7.5**. CyUI affiche le chat dans Slate. Unreal apporte la capture de l’éditeur actif et l’autorisation de modification. Chaque plugin embarqué possède son service, son registre, ses réglages et son stockage de tâches. Les instances agissent sur les mêmes assets du projet.
+L’intégration est en version **0.7.2** et son SDK natif en **0.8.0**. CyUI affiche le chat dans Slate. Unreal apporte la capture de l’éditeur actif et l’autorisation de modification. Chaque plugin embarqué possède son service, son registre, ses réglages et son stockage de tâches. Les instances agissent sur les mêmes assets du projet.
 
 ## Périmètre et prérequis {#scope}
 

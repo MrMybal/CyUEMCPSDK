@@ -2,7 +2,7 @@
 
 [English](README.md) · [Manuel français](Documentation/Documentation.html#/fr/overview) · [English manual](Documentation/Documentation.html#/en/overview)
 
-CyUEMCPSDK intègre **CyMCPSDK 0.7.5 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.2**.
+CyUEMCPSDK intègre **CyMCPSDK 0.8.0 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.2**.
 
 Commencez par la [prise en main hors ligne](Documentation/Documentation.html#/fr/quickstart), suivez le [tutoriel de capture](Documentation/Documentation.html#/fr/capture), ou consultez le [dépannage](Documentation/Documentation.html#/fr/troubleshooting). Téléchargez/copiez le dossier `Documentation/` complet et ouvrez `Documentation.html` directement : l’affichage de fichier GitHub n’exécute pas le lecteur. Le manuel utilise **CyDoc 0.2.0** et possède deux éditions complètes anglaise et française. Dans l’assistant, **F1 → Open full manual** ouvre la copie voisine de la bibliothèque native propriétaire. Les guides sources détaillés ci-dessous conservent leurs adresses.
 
@@ -10,7 +10,7 @@ L’Editor Windows est validé sur huit versions Unreal. La bibliothèque native
 
 ## Essayer la démonstration Windows UE 5.3
 
-Compilez avec les outils C++ Visual Studio 2022, le SDK Windows, CMake 3.24+ et un paquet CMake libcurl statique Windows x64. Utilisez des checkouts voisins de [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) et [CyUI](https://github.com/MrMybal/CyUI), aux révisions du guide de compilation. Le SDK actuel est en 0.7.5. Sous Linux, utilisez [BuildNativeLinux.sh](Scripts/BuildNativeLinux.sh) ; voir les [prérequis et limites Linux](Docs/LinuxEditor.md). Adaptez les chemins à vos checkouts, libcurl et moteurs. [Compilation et provenance](Docs/SDK070.md)
+Compilez avec les outils C++ Visual Studio 2022, le SDK Windows, CMake 3.24+ et un paquet CMake libcurl statique Windows x64. Utilisez des checkouts voisins de [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK) et [CyUI](https://github.com/MrMybal/CyUI), aux révisions du guide de compilation. Le SDK actuel est en 0.8.0. Sous Linux, utilisez [BuildNativeLinux.sh](Scripts/BuildNativeLinux.sh) ; voir les [prérequis et limites Linux](Docs/LinuxEditor.md). Adaptez les chemins à vos checkouts, libcurl et moteurs. [Compilation et provenance](Docs/SDK070.md)
 
 ```powershell
 ./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl
@@ -69,3 +69,5 @@ Pour Fab, embarquez le SDK dans le plugin propriétaire et exécutez les contrô
 ## Licence
 
 Copyright (c) 2026 Cyberalien. CyUEMCPSDK est sous [MIT](LICENSE). Les distributions embarquées joignent les copyrights, licences SDK et notices des dépendances applicables. Le lecteur hors ligne [CyDoc](https://github.com/MrMybal/CyDoc/tree/9837f815cdaa67e3206f68e15d04f4700f040dbf) est sous MIT ; son texte complet et les notices des outils de génération sont dans `Documentation/DocData/`. [Licences](Docs/Licensing.md)
+
+La [configuration 0.8.0](Docs/SDK080.md) ajoute les catégories, le grep natif paginé, Code Mode embarqué optionnel et un index documentaire optionnel avec des ressources lisibles explicites.

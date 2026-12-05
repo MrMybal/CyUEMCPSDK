@@ -1,5 +1,7 @@
 # SDK workspace validation — 0.2.2
 
+> Historical validation record. For the current CyMCPSDK 0.8.0 integration, see [SDK080Validation.md](SDK080Validation.md).
+
 For the current SDK 0.7.5 update, see [Linux Editor](LinuxEditor.md), [Compatibility](Compatibility.md)
 and `Reports/SDK075-Validation.json`. Windows/Linux native tests and Windows Unreal validation are
 recorded separately; the actual Linux Unreal Editor and its desktop dialogs/clipboard remain untested.

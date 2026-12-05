@@ -19,6 +19,8 @@ public class CyUEMCPBridge : ModuleRules {
    string Native=System.IO.Path.GetFullPath(System.IO.Path.Combine(ModuleDirectory,"../ThirdParty/CyMCPSDK",Relative));
    if(!System.IO.File.Exists(Native)) throw new BuildException("Build and stage the native SDK library for this Editor platform: "+Native);
    RuntimeDependencies.Add(Native,StagedFileType.NonUFS);
+   string Insight=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Native),Target.Platform==UnrealTargetPlatform.Win64 ? "CyInsightLib.dll" : "libCyInsightLib.so");
+   if(System.IO.File.Exists(Insight)) RuntimeDependencies.Add(Insight,StagedFileType.NonUFS);
   }
  }
 
