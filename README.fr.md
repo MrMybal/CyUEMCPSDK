@@ -1,8 +1,8 @@
-# CyUEMCPSDK 0.7.2
+# CyUEMCPSDK 0.7.3
 
 [English](README.md) · [Manuel français](Documentation/Documentation.html#/fr/overview) · [English manual](Documentation/Documentation.html#/en/overview)
 
-CyUEMCPSDK intègre **CyMCPSDK 0.8.0 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.2**.
+CyUEMCPSDK intègre **CyMCPSDK 0.8.0 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.3**.
 
 Commencez par la [prise en main hors ligne](Documentation/Documentation.html#/fr/quickstart), suivez le [tutoriel de capture](Documentation/Documentation.html#/fr/capture), ou consultez le [dépannage](Documentation/Documentation.html#/fr/troubleshooting). Téléchargez/copiez le dossier `Documentation/` complet et ouvrez `Documentation.html` directement : l’affichage de fichier GitHub n’exécute pas le lecteur. Le manuel utilise **CyDoc 0.2.0** et possède deux éditions complètes anglaise et française. Dans l’assistant, **F1 → Open full manual** ouvre la copie voisine de la bibliothèque native propriétaire. Les guides sources détaillés ci-dessous conservent leurs adresses.
 
@@ -70,4 +70,4 @@ Pour Fab, embarquez le SDK dans le plugin propriétaire et exécutez les contrô
 
 Copyright (c) 2026 Cyberalien. CyUEMCPSDK est sous [MIT](LICENSE). Les distributions embarquées joignent les copyrights, licences SDK et notices des dépendances applicables. Le lecteur hors ligne [CyDoc](https://github.com/MrMybal/CyDoc/tree/9837f815cdaa67e3206f68e15d04f4700f040dbf) est sous MIT ; son texte complet et les notices des outils de génération sont dans `Documentation/DocData/`. [Licences](Docs/Licensing.md)
 
-La [configuration 0.8.0](Docs/SDK080.md) ajoute les catégories, le grep natif paginé, Code Mode embarqué optionnel et un index documentaire optionnel avec des ressources lisibles explicites.
+La [configuration 0.8.0](Docs/SDK080.md) ajoute les catégories, le grep natif paginé, Code Mode embarqué et un index documentaire activés par défaut avec des ressources lisibles explicites.

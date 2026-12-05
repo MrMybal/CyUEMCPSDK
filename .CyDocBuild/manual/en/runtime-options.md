@@ -5,7 +5,7 @@ description: Configure disk-backed volumes, metadata-only performance logs, chan
 section: Plugin developers / SDK reference
 parent: optimization
 order: 0
-revision: 21
+revision: 22
 previous: optimization
 next: local-engines
 ---
@@ -182,13 +182,13 @@ Existing configurations and the original two-command interface continue to work.
 
 ## Unreal gateway configuration {#unreal-gateway}
 
-The native host embeds CyMCPSDK 0.8.0. Its MCP endpoint and compatible chat transports expose five discovery/call/resource tools by default; embedded Code Mode adds a sixth tool when enabled. Every registered Unreal function remains available. Put host options in `sdk_options.json` under the owning instance's native storage directory (`Saved/CyUEMCPSDK/Native` for the reference plugin), then restart that service:
+The native host embeds CyMCPSDK 0.8.0. Its MCP endpoint and compatible chat transports expose six discovery/call/resource/Code Mode tools by default (five when Code Mode is disabled). Every registered Unreal function remains available. Put host options in `sdk_options.json` under the owning instance's native storage directory (`Saved/CyUEMCPSDK/Native` for the reference plugin), then restart that service:
 
 ```json
-{"app_commands":{"deferred_tools":true,"code_mode":false,"documentation":{"enabled":true}}}
+{"app_commands":{"deferred_tools":true,"code_mode":true,"documentation":{"enabled":true}}}
 ```
 
-Discovery defaults to enabled. Code Mode and documentation default to disabled. A binary built without Code Mode rejects `code_mode:true` explicitly. To restore the original complete catalogue, disable all three options. The existing provider attachment control, MCP access profile and Unreal mutation permission remain separate settings.
+Since integration 0.7.3, discovery, Code Mode and the documentation index default to enabled in Unreal Editor. Documents are still loaded only on explicit reads. Host options override these defaults; a build without Code Mode defaults to five tools and keeps documentation available. A binary built without Code Mode rejects `code_mode:true` explicitly. To restore the original complete catalogue, disable all three options. The existing provider attachment control, MCP access profile and Unreal mutation permission remain separate settings.
 
 ## Find categories and schemas {#categories}
 
@@ -206,7 +206,7 @@ The command runs once and its complete output is retained privately. Continue wi
 
 ## Optional embedded Code Mode {#code-mode}
 
-Build with `CYMCP_BUILD_CODE_MODE=ON`, then select `code_mode:true` in the host options. QuickJS-NG is linked statically. The application executes `cy_tools_execute` with an async JavaScript function body; no Node.js, shell, JavaScript DLL or helper process is installed.
+Build with `CYMCP_BUILD_CODE_MODE=ON`, the Unreal preset enables `code_mode:true`; use `false` to disable it. QuickJS-NG is linked statically. The application executes `cy_tools_execute` with an async JavaScript function body; no Node.js, shell, JavaScript DLL or helper process is installed.
 
 ```javascript
 const types = await tools.call('ue_reflection.search', {filter:'KismetStringLibrary',kind:'class'});

@@ -4,14 +4,14 @@ title: Embed the assistant in your plugin
 description: Build pinned native components, generate one isolated Editor module and reuse existing product tools.
 section: Plugin developers
 order: 5
-revision: 2
+revision: 3
 previous: overview
 next: integration
 ---
 
 ## Build pinned native components {#build}
 
-CyUEMCPSDK 0.7.2 pins CyMCPSDK 0.8.0 at `ba03f643fd8173f9aae4e0b1b0e9c313300fe3a5` and CyUI at `03efee03aaae4fc21321db2ef2808c2301107070`. `Resources/Native/Versions.json` records the actual versions, revisions and UI hashes. Use clean upstream checkouts; do not modify or fork their interface for the host.
+CyUEMCPSDK 0.7.3 pins CyMCPSDK 0.8.0 at `ba03f643fd8173f9aae4e0b1b0e9c313300fe3a5` and CyUI at `03efee03aaae4fc21321db2ef2808c2301107070`. `Resources/Native/Versions.json` records the actual versions, revisions and UI hashes. Use clean upstream checkouts; do not modify or fork their interface for the host.
 
 ```powershell
 ./Scripts/BuildNative.ps1 -SDKRoot ../CyMCPSDK -CyUIRoot ../CyImgui_Interface -CurlRoot D:/Dependencies/curl

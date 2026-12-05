@@ -5,12 +5,12 @@ description: Choisir un moteur et distinguer les cibles compilées du comporteme
 section: Aide
 parent: overview
 order: 8
-sourceRevision: 2
+sourceRevision: 3
 ---
 
 ## Périmètre des plateformes {#platforms}
 
-CyUEMCPSDK 0.7.2 embarque CyMCPSDK 0.8.0. Les sources visent UE 4.27 et 5.0–5.8. Recompilez les modules Unreal pour chaque moteur, plateforme et identifiant de build.
+CyUEMCPSDK 0.7.3 embarque CyMCPSDK 0.8.0. Les sources visent UE 4.27 et 5.0–5.8. Recompilez les modules Unreal pour chaque moteur, plateforme et identifiant de build.
 
 | Cible | Éléments disponibles et limites |
 | --- | --- |

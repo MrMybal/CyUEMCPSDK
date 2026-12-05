@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
-  "Version": 72,
-  "VersionName": "0.7.2",
+  "Version": 73,
+  "VersionName": "0.7.3",
   "FriendlyName": "Cy Unreal MCP",
   "Description": "Minimal host for CyUEMCPSDK: editor context, selection, transactional actor labels, assistant.",
   "Category": "Cyberalien",

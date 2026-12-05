@@ -1,15 +1,12 @@
 # Compatibility and release packages
 
-CyUEMCPSDK 0.7.2 targets **Windows x64 and Linux x86_64 Editor** with CyMCPSDK 0.7.5 and CyUI.
-Build and package the plugins for the target engine build ID. Linux native tests passed; the actual
-Linux Unreal Editor has not been compiled or run locally. The current ELF requires glibc 2.38+
-and system OpenSSL 3. [Linux build and validation limits](LinuxEditor.md)
+CyUEMCPSDK 0.7.3 targets **Windows x64 and Linux x86_64 Editor** with CyMCPSDK 0.8.0 and CyUI 1.3.0. Code Mode and the on-demand documentation index are enabled by the Unreal host preset; documents remain lazy. Explicit host configuration can disable either.
 
-For SDK 0.7.5, the Windows Editor sources compiled on UE 4.27.2, 5.2.1, 5.3.2, 5.4.4,
-5.5.4, 5.6.1, 5.7.4 and 5.8.3. All six UE 5.3.2 automation tests passed, with the existing
-Blueprint shortcut warning. Native tests passed on Windows (16) and Linux (17); the UE 5.5.4 Fab
-fixture passed all six Win64/Linux/Android Runtime builds with both Editor libraries excluded.
-Record: `Reports/SDK075-Validation.json`. The validation project is left built for UE 5.3.2.
+The local 0.7.3 release build compiles and packages the eight installed Windows engines (4.27 and 5.2–5.8), using the official build scripts without GitHub Actions. Native suites pass on Windows (23), Linux (24), and a Windows build without Code Mode (21). UE 5.3 checks include default activation, regression tools, Python-disabled coverage, Code Mode API chaining and the official Chat Lab round trip. See [0.7.3 release validation](Release073.md) and [0.8.0 integration options](SDK080.md).
+
+Linux Unreal Editor compilation and desktop clipboard/dialog validation remain pending. The ELF requires glibc 2.38+ and OpenSSL 3. UE 5.0 and 5.1 are not installed locally. [Linux build and validation limits](LinuxEditor.md)
+
+The older SDK 0.7.5 validation, including the UE 5.5.4 Fab Runtime fixture, remains recorded in `Reports/SDK075-Validation.json` and the Editor/Runtime isolation guide; it is not a new game-platform validation for this release.
 
 The host restrictions apply to the assistant Editor module and its native libraries. An embedded product
 keeps its own Runtime targets. The UE 5.5.4 fixture built the Windows Editor adapter and six Runtime
@@ -17,7 +14,7 @@ Development/Shipping targets for Win64, Linux and Android, while retaining both 
 source package. This cross-compilation does not validate the Linux Unreal Editor or execute a cooked
 game on Linux/Android. [Editor/Runtime isolation and validation](EditorRuntimeIsolation.md)
 
-| Engine targets | Windows Editor compilation | Validation for CyMCPSDK 0.7.5 |
+| Engine targets | Windows Editor compilation | Validation for CyMCPSDK 0.8.0 |
 |---|---|---|
 | UE 4.27, 5.2 and 5.4–5.8 | Passed locally | Compilation only for this SDK revision |
 | UE 5.3.2 | Passed locally | Chat streaming and cancellation, editor tools, CLI and MCP in Free and Protected, and two isolated embedded modules |
@@ -29,7 +26,7 @@ remain unvalidated. [Linux validation](LinuxEditor.md#validation-limits)
 
 Earlier SDK integrations retain their own records. [Historical validation for 0.7.4](SDK070.md#cymcpsdk-074)
 
-The [SDK validation record](SDK070.md#validation-locale) lists the exact workflows tested. Tool availability also depends on the Unreal plugins enabled in the project. [Editor support and version detection](EditorSupports.md)
+The [SDK validation record](SDK080Validation.md) lists the exact workflows tested. Tool availability also depends on the Unreal plugins enabled in the project. [Editor support and version detection](EditorSupports.md)
 
 ## Build and package
 

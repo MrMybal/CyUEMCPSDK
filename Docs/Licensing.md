@@ -2,7 +2,7 @@
 
 The application manual uses CyDoc **0.2.0**, revision `9837f815cdaa67e3206f68e15d04f4700f040dbf` (MIT). Distribute the complete `Documentation/` tree beside each native library, including its three MIT texts and `DocData/notices/`. Root plugin LICENCES also includes `CyDoc-MIT.txt` and `CyUEMCPSDK-Documentation.txt`. Reader content is available in [English](../Documentation/Documentation.html#/en/licenses) and [French](../Documentation/Documentation.html#/fr/licenses). `.CyDocBuild/` holds generation inputs outside the distributed manual.
 
-**0.7.2:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
+**0.7.3:** current distribution links the official MIT CyMCPSDK and CyUI native libraries,
 including the complete SDK Chat Lab interface and CyUI DocumentIO/miniz. The custom 0.2.1 preview
 implementation and Assimp dependency have been retired.
 The optional engine-Python bridge consumes the installed Unreal API; no engine Python binaries or
@@ -10,7 +10,7 @@ external Python distribution are added to SDK/plugin packages.
 See [native distribution notices](CPPMCPMigration.md#licensing-and-embedding). BuildNative.ps1 stages their actual
 full license texts and third-party notices in root LICENCES. The older bundle notices below are historical.
 
-CyMCPSDK 0.7.5 uses libcurl for HTTP(S), including Windows. Native builds link curl statically and
+CyMCPSDK 0.8.0 uses libcurl for HTTP(S), including Windows. Native builds link curl statically and
 include `LICENCES/curl-COPYING.txt`. The validated Windows curl build uses system Schannel TLS;
 custom curl builds must also distribute the notices for their additional linked dependencies.
 

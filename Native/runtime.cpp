@@ -75,6 +75,12 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
     if (std::filesystem::exists(root / "sdk_options.json"))
         tool_settings = parse_json(text_file(root / "sdk_options.json")).value("app_commands", tool_settings);
     documentation_root = std::filesystem::u8path(config.value("documentation_root", std::string()));
+    if (config.value("editor_defaults", false)) {
+        Json defaults{{"deferred_tools", true}, {"code_mode", ToolSurface::code_mode_compiled()},
+                      {"documentation", {{"enabled", true}}}};
+        defaults.merge_patch(tool_settings); // Explicit host/file choices override the Editor preset.
+        tool_settings = std::move(defaults);
+    }
     descriptors = config.value("operations", Json::array());
     if (std::filesystem::exists(root / "profiles.json"))
         profiles = parse_json(text_file(root / "profiles.json"));

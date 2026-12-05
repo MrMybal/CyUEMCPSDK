@@ -1,6 +1,6 @@
 # CyUEMCPSDK agent guide
 
-The owning Unreal plugin supplies identity, permissions and the operation registry. Do not send an authenticated identity in business arguments. The native integration embeds CyMCPSDK 0.8.0. No external Python, Node.js or shell is needed to use its gateway.
+The owning Unreal plugin supplies identity, permissions and the operation registry. Do not send an authenticated identity in business arguments. The native integration embeds CyMCPSDK 0.8.0. Since integration 0.7.3, Unreal enables Code Mode and the on-demand documentation index by default; host configuration can disable either. No external Python, Node.js or shell is needed to use its gateway.
 
 1. Call `cy_tools_search` with `{"view":"categories"}` to find API groups and function counts. Follow `nextCursor` with identical filters.
 2. Search a group, for example `{"category":"ue_reflection","query":"signature"}`. Search matches full descriptions, including legacy operation IDs.

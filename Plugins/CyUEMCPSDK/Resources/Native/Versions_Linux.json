@@ -8,7 +8,7 @@
     "src/chat_panel.cpp": "47aed82ac1947fe590442026429d51dc1707813539e26d9a0ec3e0ab61bb9ea1",
     "src/chat_controller.cpp": "3a02d1d7c5065bbfddd8547caf7c543014439dc2778a3486b867a759ac8a6b27"
   },
-  "integration_version": "0.7.2",
+  "integration_version": "0.7.3",
   "sdk_commit": "ba03f643fd8173f9aae4e0b1b0e9c313300fe3a5",
   "sdk_version": "0.8.0",
   "cyui_commit": "03efee03aaae4fc21321db2ef2808c2301107070",
@@ -24,7 +24,7 @@
   "interface": "upstream-chat-lab",
   "platform": "Linux",
   "architecture": "x86_64",
-  "library_sha256": "6714ce21a67c0a5e9ae49bef686a3e19296eb46a368b36fa02d78e88982711ab",
+  "library_sha256": "15e11ee2d71d4447bfd8388a8c846b6ee937034c54577c338703a9bffb9fa990",
   "sdl_version": "3.4.2",
   "minimum_glibc": "GLIBC_2.38",
   "cxx_runtime": "static libstdc++/libgcc; hidden symbols"

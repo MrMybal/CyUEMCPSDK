@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
             std::ofstream out(root / file); out << "Agent documentation is read on demand.\n";
         }
         bool compiled = false;
-        for (int mode = 0; mode != 2; ++mode) {
+        for (int mode = -1; mode != 2; ++mode) {
             std::atomic_int calls{0};
             CyNativeHost host{sizeof(CyNativeHost), 1, &calls, invoke}; char* error = nullptr;
             const auto schema = Json{{"type", "object"}, {"properties", {{"value", {{"type", "integer"}}}}}, {"additionalProperties", false}};
@@ -60,14 +60,14 @@ int main(int argc, char** argv) {
             for (const auto* id : {"ue_fixture", "ue_fixture_lines", "ue_blueprint_compile", "ue_reflection_describe"})
                 descriptors.push_back({{"id", id}, {"description", "Fixture API, preserved input/output schema"}, {"inputSchema", schema},
                     {"outputSchema", {{"type", "object"}}}, {"mutates", std::string_view(id) == "ue_blueprint_compile"}});
-            const auto storage = root / (mode ? "code" : "plain");
+            const auto storage = root / (mode < 0 ? "defaults" : mode ? "code" : "plain");
             private_directory(storage);
             // Same host-owned config file consumed by the real Unreal integration.
-            { std::ofstream options(storage / "sdk_options.json"); options << Json{{"app_commands", {{"code_mode", bool(mode)}, {"documentation", {{"enabled", true}}}}}}; }
+            if (mode >= 0) { std::ofstream options(storage / "sdk_options.json"); options << Json{{"app_commands", {{"code_mode", bool(mode)}, {"documentation", {{"enabled", true}}}}}}; }
             Json config{{"storage", path_utf8(storage)}, {"project", path_utf8(root)}, {"documentation_root", path_utf8(root)},
-                {"mcp_access_profile", "local_controlled"}, {"operations", descriptors}};
+                {"mcp_access_profile", "local_controlled"}, {"operations", descriptors}, {"editor_defaults", mode < 0}};
             service = cyue_service_create(config.dump().c_str(), &host, &error);
-            if (mode && !compiled) {
+            if (mode == 1 && !compiled) {
                 check(!service && error, "A binary without Code Mode rejects activation explicitly");
                 auto result = parse_json(error); cyue_string_free(error);
                 check(result.at("error").at("code") == "Unsupported", "No silent Code Mode fallback"); break;
@@ -75,8 +75,10 @@ int main(int argc, char** argv) {
             if (error) { std::cerr << error << '\n'; cyue_string_free(error); }
             check(service != nullptr, "Create gateway native service");
             const auto info = command(service, {{"action", "info"}}); compiled = info.at("code_mode_compiled");
+            const bool enabled = mode < 0 ? compiled : bool(mode);
+            check(info.at("code_mode") == enabled, "Editor default and explicit Code Mode override");
             McpClient client(info.at("url")); client.connect();
-            check(client.list_tools().size() == (mode ? 6 : 5), "External MCP bootstraps only gateway schemas");
+            check(client.list_tools().size() == (enabled ? 6 : 5), "External MCP bootstraps only gateway schemas");
             auto groups = call(client, "cy_tools_search", {{"view", "categories"}});
             check(groups.at("total_functions") == 8, "Categories include every Editor operation and all four task operations");
             check(call(client, "cy_tools_search", {{"category", "ue_blueprint"}}).at("tools").size() == 1, "MCP exact-category discovery");
@@ -93,7 +95,7 @@ int main(int argc, char** argv) {
             const auto before = calls.load();
             auto next = call(client, "cy_resources_grep", {{"uri", filtered.at("resource").at("uri")}, {"text", "ERROR"}, {"limit", 1}, {"context_lines", 1}, {"cursor", filtered.at("nextCursor")}});
             check(!next.at("matches").empty() && calls == before, "HTTP grep pagination reuses the retained result");
-            if (mode) {
+            if (enabled) {
                 auto chain = call(client, "cy_tools_execute", {{"code", "/* PRIVATE-script */ const a=await tools.call('ue_editor.fixture',{value:4}); const b=await tools.call('ue_blueprint.compile',{value:a.value+1}); return b.value;"}});
                 check(chain.at("result") == 5 && chain.at("calls") == 2, "MCP executes an embedded multi-API chain");
             }
@@ -103,7 +105,7 @@ int main(int argc, char** argv) {
             const auto connection = root / ("connection-" + std::to_string(mode) + ".json");
             { auto file = open_private_output_file(connection); const auto bytes = info.dump(); std::fwrite(bytes.data(), 1, bytes.size(), file.get()); }
             ProcessOptions process; process.executable = std::filesystem::u8path(argv[1]); process.arguments = {"--editor", path_utf8(connection)};
-            { McpClient relay(process); relay.connect(); check(relay.list_tools().size() == (mode ? 6 : 5), "Native stdio CLI route preserves compact discovery");
+            { McpClient relay(process); relay.connect(); check(relay.list_tools().size() == (enabled ? 6 : 5), "Native stdio CLI route preserves compact discovery");
               check(call(relay, "cy_tools_call", {{"name", "ue_editor.fixture"}, {"arguments", {{"value", 11}}}}).at("value") == 11, "Native MCP CLI simple call"); }
             cyue_service_destroy(service); service = nullptr;
         }

@@ -166,6 +166,8 @@ public:
             Test->TestEqual(TEXT("External native SDK080 check exited successfully"), Code, 0);
             auto Report = CyUEJson::Parse(Output);
             Test->TestTrue(TEXT("Live gateway categories, schemas, retained grep, readable docs and optional API chain"), Report && Report->HasField(TEXT("sdk080")) && Report->GetBoolField(TEXT("sdk080")));
+            if (FParse::Param(FCommandLine::Get(), TEXT("CyUEExpectCodeMode")))
+                Test->TestTrue(TEXT("Unreal default enables embedded Code Mode without an options file"), Report && Report->HasField(TEXT("code_mode")) && Report->GetBoolField(TEXT("code_mode")));
             if (Code != 0) Test->AddError(Output);
         }
         FPlatformProcess::CloseProc(Process); FPlatformProcess::ClosePipe(Read, Write); return true;

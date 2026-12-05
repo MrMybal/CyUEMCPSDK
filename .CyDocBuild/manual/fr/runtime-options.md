@@ -5,7 +5,7 @@ description: Configurer les gros volumes sur disque, les mesures, les notificati
 section: Développeurs de plugins / Référence SDK
 parent: optimization
 order: 0
-sourceRevision: 21
+sourceRevision: 22
 previous: optimization
 next: local-engines
 ---
@@ -184,13 +184,13 @@ Les anciennes configurations et les deux commandes d'origine restent utilisables
 
 ## Configuration de la passerelle Unreal {#unreal-gateway}
 
-L'hôte natif embarque CyMCPSDK 0.8.0. Son point d'accès MCP et les transports de chat compatibles exposent cinq outils de découverte, d'appel et de ressources par défaut ; Code Mode ajoute un sixième outil lorsqu'il est activé. Toutes les fonctions Unreal enregistrées restent accessibles. Placez les options hôtes dans `sdk_options.json`, sous le stockage natif de l'instance propriétaire (`Saved/CyUEMCPSDK/Native` pour le plugin de référence), puis redémarrez ce service :
+L'hôte natif embarque CyMCPSDK 0.8.0. Son point d'accès MCP et les transports de chat compatibles exposent six outils de découverte, d'appel, de ressources et de Code Mode par défaut (cinq si Code Mode est désactivé). Toutes les fonctions Unreal enregistrées restent accessibles. Placez les options hôtes dans `sdk_options.json`, sous le stockage natif de l'instance propriétaire (`Saved/CyUEMCPSDK/Native` pour le plugin de référence), puis redémarrez ce service :
 
 ```json
-{"app_commands":{"deferred_tools":true,"code_mode":false,"documentation":{"enabled":true}}}
+{"app_commands":{"deferred_tools":true,"code_mode":true,"documentation":{"enabled":true}}}
 ```
 
-La découverte est activée par défaut. Code Mode et la documentation sont désactivés par défaut. Un binaire compilé sans Code Mode refuse explicitement `code_mode:true`. Pour retrouver le catalogue complet d'origine, désactivez les trois options. Le contrôle d'attachement des outils au fournisseur, le profil d'accès MCP et l'autorisation de modification Unreal restent indépendants.
+Depuis l’intégration 0.7.3, la découverte, Code Mode et l’index documentaire sont activés par défaut dans Unreal Editor. Les documents restent chargés uniquement à la demande. Les options hôtes permettent de les désactiver ; un binaire sans Code Mode utilise cinq outils et conserve la documentation. Un binaire compilé sans Code Mode refuse explicitement `code_mode:true`. Pour retrouver le catalogue complet d'origine, désactivez les trois options. Le contrôle d'attachement des outils au fournisseur, le profil d'accès MCP et l'autorisation de modification Unreal restent indépendants.
 
 ## Trouver les catégories et les schémas {#categories}
 
@@ -208,7 +208,7 @@ La commande s'exécute une fois et sa sortie complète est conservée comme ress
 
 ## Code Mode embarqué optionnel {#code-mode}
 
-Compilez avec `CYMCP_BUILD_CODE_MODE=ON`, puis choisissez `code_mode:true` dans les options hôtes. QuickJS-NG est lié statiquement. L'application exécute `cy_tools_execute` avec le corps d'une fonction JavaScript asynchrone ; aucun Node.js, shell, DLL JavaScript ou processus auxiliaire n'est installé.
+Compilez avec `CYMCP_BUILD_CODE_MODE=ON`, le préréglage Unreal active déjà `code_mode:true` ; choisissez `false` pour le désactiver. QuickJS-NG est lié statiquement. L'application exécute `cy_tools_execute` avec le corps d'une fonction JavaScript asynchrone ; aucun Node.js, shell, DLL JavaScript ou processus auxiliaire n'est installé.
 
 ```javascript
 const types = await tools.call('ue_reflection.search', {filter:'KismetStringLibrary',kind:'class'});
