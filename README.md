@@ -1,8 +1,8 @@
-# CyUEMCPSDK 0.7.2
+# CyUEMCPSDK 0.7.3
 
 [Français](README.fr.md) · [English manual](Documentation/Documentation.html#/en/overview) · [Manuel français](Documentation/Documentation.html#/fr/overview)
 
-CyUEMCPSDK integrates **CyMCPSDK 0.8.0 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.2**.
+CyUEMCPSDK integrates **CyMCPSDK 0.8.0 and the native CyUI Chat Lab** into Unreal Editor on Windows x64 and Linux x86_64. Both hosts use the official Providers, Local MCP, Logs and Help pages, Markdown and attachments, with an Unreal control to capture the active viewport, Blueprint editor or other editor window. The integration release remains **0.7.3**.
 
 Start with the [offline quickstart](Documentation/Documentation.html#/en/quickstart), follow the [editor capture tutorial](Documentation/Documentation.html#/en/capture), or open the [troubleshooting guide](Documentation/Documentation.html#/en/troubleshooting). Download/copy the complete `Documentation/` directory and open `Documentation.html` directly from disk; GitHub's file view does not run the reader. The manual uses **CyDoc 0.2.0** and has complete English and French editions. In the assistant, **F1 → Open full manual** opens the copy beside the owning native library. Detailed source guides below retain their existing addresses.
 
@@ -47,7 +47,7 @@ $env:CYUEMCP_MCP_TOKEN = (Get-Content -LiteralPath $Connection -Raw | ConvertFro
 ./Scripts/WriteMCPConfig.ps1 -EditorConnection $Connection -Output ./mcp.local.json
 ```
 
-The Windows native build puts the optional CLI and stdio relay in `Reports/Tools`; Linux builds produce them in `Builds/NativeLinux`. Plugin packages ship the host DLL or `.so` and use HTTP by default. External MCP clients and compatible chat providers use on-demand discovery, categories and native result grep. Optional embedded Code Mode chains calls locally, and an optional documentation index exposes explicitly readable guides. [0.8.0 configuration and examples](Docs/SDK080.md) [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
+The Windows native build puts the optional CLI and stdio relay in `Reports/Tools`; Linux builds produce them in `Builds/NativeLinux`. Plugin packages ship the host DLL or `.so` and use HTTP by default. External MCP clients and compatible chat providers use on-demand discovery, categories and native result grep. Embedded Code Mode and the on-demand documentation index are enabled by default; host configuration can disable either. [0.8.0 configuration and examples](Docs/SDK080.md) [CLI, MCP and discovery](Docs/SDK070.md#cli-et-mcp)
 
 ## Editor tools and plugin embedding
 

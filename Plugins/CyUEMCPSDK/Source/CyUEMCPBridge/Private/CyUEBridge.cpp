@@ -127,6 +127,7 @@ bool FCyNativeRuntime::Start(FString& Error) {
     // Project-local user storage isolates profiles/tasks from other projects and plugins.
     Config->SetStringField(TEXT("storage"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("CyUEMCPSDK/Native")));
     Config->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
+    Config->SetBoolField(TEXT("editor_defaults"), true);
     Config->SetStringField(TEXT("documentation_root"), FPaths::ConvertRelativePathToFull(FPaths::GetPath(Path) / TEXT("Documentation")));
     Config->SetArrayField(TEXT("operations"), FCyUEMCPCoreModule::Get().Registry.Describe());
     Config->SetArrayField(TEXT("profiles"), MigrateProfiles());

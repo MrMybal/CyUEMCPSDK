@@ -4,13 +4,13 @@ The Editor host uses the official 0.8.0 runtime and unchanged Chat Lab sources. 
 
 ## Configure the owning instance
 
-Before starting the Editor service, create `sdk_options.json` in its native storage directory: `Saved/CyUEMCPSDK/Native` for the reference plugin. Generated embeddings use their own prefix and storage. Restart the owning service after changing this file. It contains host configuration, never credentials or business arguments.
+To override the enabled defaults, create `sdk_options.json` before starting the Editor service in its native storage directory: `Saved/CyUEMCPSDK/Native` for the reference plugin. Generated embeddings use their own prefix and storage. Restart the owning service after changing this file. It contains host configuration, never credentials or business arguments.
 
 ```json
 {
   "app_commands": {
     "deferred_tools": true,
-    "code_mode": false,
+    "code_mode": true,
     "page_size": 20,
     "inline_bytes": 16384,
     "documentation": {"enabled": true},
@@ -32,7 +32,7 @@ Before starting the Editor service, create `sdk_options.json` in its native stor
 }
 ```
 
-Defaults: discovery enabled, Code Mode disabled, documentation disabled, memory-only retained results. Runtime activation of Code Mode in a binary compiled without it fails explicitly with `Unsupported`. Handlers remain sequential per execution for Unreal's game-thread/task contract; separate requests remain independently cancellable. JavaScript waiting time is excluded from the active CPU budget. Native cancellation stays cooperative; a running synchronous Unreal edit is awaited before releasing its task.
+Since integration 0.7.3, the Unreal Editor preset enables discovery, embedded Code Mode and the documentation index by default. Document bodies remain lazy, and retained results stay in memory. Explicit `sdk_options.json` choices override the preset. A binary compiled without Code Mode defaults to the five-tool gateway with documentation; an explicit request to enable Code Mode still fails with `Unsupported`. Custom C ABI hosts opt into this preset with `editor_defaults:true` and supply `documentation_root`; standalone Core adapters retain their optional settings. Handlers remain sequential per execution for Unreal's game-thread/task contract; separate requests remain independently cancellable. JavaScript waiting time is excluded from the active CPU budget. Native cancellation stays cooperative; a running synchronous Unreal edit is awaited before releasing its task.
 
 To restore the legacy full catalogue, set `deferred_tools:false`, `code_mode:false` and disable documentation. The complete input/output schemas are then advertised. Modern discovery does not remove any handler.
 
@@ -61,7 +61,7 @@ This grep runs in CyMCPSDK Core, with no executable dependency. It uses literal 
 
 ## Embedded Code Mode
 
-Build with `CYMCP_BUILD_CODE_MODE=ON` (the native build script's default), then opt in using `code_mode:true`. QuickJS-NG is linked statically; no Node.js, JavaScript DLL, shell or helper process is shipped. `Examples/SDK080.CodeMode.js` chains live Unreal discovery and descriptions and returns only selected fields.
+Build with `CYMCP_BUILD_CODE_MODE=ON` (the native build script's default), the Unreal preset already selects `code_mode:true`; set it to `false` to disable execution. QuickJS-NG is linked statically; no Node.js, JavaScript DLL, shell or helper process is shipped. `Examples/SDK080.CodeMode.js` chains live Unreal discovery and descriptions and returns only selected fields.
 
 ```javascript
 const first = await tools.call('ue_reflection.search', {filter:'KismetStringLibrary',kind:'class'});
