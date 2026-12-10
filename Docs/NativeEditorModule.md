@@ -1,5 +1,7 @@
 # One native Editor module inside each plugin
 
+Current MCP lifecycle, shared settings and instance identity: [Implementation074.md](Implementation074.md). Existing plugin migration prompt: [UpdatePlugins074.md](UpdatePlugins074.md).
+
 See the bilingual offline [embedding guide](../Documentation/Documentation.html#/en/unreal-integration) / [guide d’intégration](../Documentation/Documentation.html#/fr/unreal-integration) for the complete workflow. Keep the generated Documentation directory beside each native library; it supplies Help/F1 without a server. The source details below retain their existing addresses.
 
 Unreal module names and reflected C++/Python types must be unique within a project. Renaming only a

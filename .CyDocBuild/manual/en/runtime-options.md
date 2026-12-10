@@ -5,7 +5,7 @@ description: Configure disk-backed volumes, metadata-only performance logs, chan
 section: Plugin developers / SDK reference
 parent: optimization
 order: 0
-revision: 22
+revision: 24
 previous: optimization
 next: local-engines
 ---
@@ -188,7 +188,7 @@ The native host embeds CyMCPSDK 0.8.0. Its MCP endpoint and compatible chat tran
 {"app_commands":{"deferred_tools":true,"code_mode":true,"documentation":{"enabled":true}}}
 ```
 
-Since integration 0.7.3, discovery, Code Mode and the documentation index default to enabled in Unreal Editor. Documents are still loaded only on explicit reads. Host options override these defaults; a build without Code Mode defaults to five tools and keeps documentation available. A binary built without Code Mode rejects `code_mode:true` explicitly. To restore the original complete catalogue, disable all three options. The existing provider attachment control, MCP access profile and Unreal mutation permission remain separate settings.
+Since integration 0.7.4, discovery, Code Mode and the documentation index default to enabled in Unreal Editor. Documents are still loaded only on explicit reads. Host options override these defaults; a build without Code Mode defaults to five tools and keeps documentation available. A binary built without Code Mode rejects `code_mode:true` explicitly. To restore the original complete catalogue, disable all three options. The existing provider attachment control, MCP access profile and Unreal mutation permission remain separate settings.
 
 ## Find categories and schemas {#categories}
 
@@ -228,3 +228,8 @@ Custom `documentation.entries` accept an ID, title, URI, kind (`ai`/`app`), form
 ## Shared application tracing {#insight}
 
 `CYMCP_ENABLE_INSIGHT` or `BuildNative.ps1 -Insight` instruments the host and SDK through shared CyInsightLib 0.1.1. The application owns one session and stops it after all producers and workers are destroyed. Libraries never start their own capture. Trace labels are static; arguments, scripts, document links and results are not logged. Disabling instrumentation removes its header/runtime dependency. QuickJS-NG and CyInsightLib license notices are included when those components are distributed.
+## Common MCP server settings {#mcp-lifecycle}
+
+Since integration 0.7.4, Project Settings → Plugins → the owning plugin's MCP section provides automatic startup, Start/Stop, live state, endpoint and instance identity. The same native widget can be embedded in the plugin's existing settings. Startup preference is stored privately per plugin/project in `mcp_lifecycle.json`; changing it affects the next service initialization. Start/Stop act immediately. Opening the assistant does not restart a stopped listener.
+
+The announced server name contains the owning plugin, project and Unreal version. `ue_editor.instance_info` provides read-only instance metadata including PID, project file/directory, engine version, installation root and Engine directory. No token is returned by this operation or the settings status. Paths are informational and grant no filesystem permission. Protected instances retain their authentication requirements.

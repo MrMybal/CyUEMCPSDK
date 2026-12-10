@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
             McpClient client(info.at("url")); client.connect();
             check(client.list_tools().size() == (enabled ? 6 : 5), "External MCP bootstraps only gateway schemas");
             auto groups = call(client, "cy_tools_search", {{"view", "categories"}});
-            check(groups.at("total_functions") == 8, "Categories include every Editor operation and all four task operations");
+            check(groups.at("total_functions") == 9, "Categories include every Editor operation and all four task operations");
             check(call(client, "cy_tools_search", {{"category", "ue_blueprint"}}).at("tools").size() == 1, "MCP exact-category discovery");
             auto links = call(client, "cy_tools_search", {{"view", "documentation"}, {"kind", "ai"}});
             check(links.at("documentation")[0].at("readable") == true, "MCP index links an explicitly readable resource");

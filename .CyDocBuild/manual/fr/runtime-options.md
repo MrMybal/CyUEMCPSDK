@@ -5,7 +5,7 @@ description: Configurer les gros volumes sur disque, les mesures, les notificati
 section: Développeurs de plugins / Référence SDK
 parent: optimization
 order: 0
-sourceRevision: 22
+sourceRevision: 24
 previous: optimization
 next: local-engines
 ---
@@ -190,7 +190,7 @@ L'hôte natif embarque CyMCPSDK 0.8.0. Son point d'accès MCP et les transports 
 {"app_commands":{"deferred_tools":true,"code_mode":true,"documentation":{"enabled":true}}}
 ```
 
-Depuis l’intégration 0.7.3, la découverte, Code Mode et l’index documentaire sont activés par défaut dans Unreal Editor. Les documents restent chargés uniquement à la demande. Les options hôtes permettent de les désactiver ; un binaire sans Code Mode utilise cinq outils et conserve la documentation. Un binaire compilé sans Code Mode refuse explicitement `code_mode:true`. Pour retrouver le catalogue complet d'origine, désactivez les trois options. Le contrôle d'attachement des outils au fournisseur, le profil d'accès MCP et l'autorisation de modification Unreal restent indépendants.
+Depuis l’intégration 0.7.4, la découverte, Code Mode et l’index documentaire sont activés par défaut dans Unreal Editor. Les documents restent chargés uniquement à la demande. Les options hôtes permettent de les désactiver ; un binaire sans Code Mode utilise cinq outils et conserve la documentation. Un binaire compilé sans Code Mode refuse explicitement `code_mode:true`. Pour retrouver le catalogue complet d'origine, désactivez les trois options. Le contrôle d'attachement des outils au fournisseur, le profil d'accès MCP et l'autorisation de modification Unreal restent indépendants.
 
 ## Trouver les catégories et les schémas {#categories}
 
@@ -230,3 +230,8 @@ Les `documentation.entries` personnalisées acceptent un identifiant, un titre, 
 ## Traces partagées de l'application {#insight}
 
 `CYMCP_ENABLE_INSIGHT` ou `BuildNative.ps1 -Insight` instrumente l'hôte et le SDK avec CyInsightLib 0.1.1 partagé. L'application possède une session unique, arrêtée après la destruction des producteurs et la jonction des workers. Les bibliothèques ne démarrent aucune capture. Les noms de traces sont statiques ; paramètres, scripts, liens documentaires et résultats ne sont pas journalisés. Désactiver l'instrumentation retire sa dépendance aux en-têtes et au runtime. Les notices QuickJS-NG et CyInsightLib accompagnent les composants distribués.
+## Réglages communs du serveur MCP {#mcp-lifecycle}
+
+Depuis l’intégration 0.7.4, Project Settings → Plugins → la section MCP du plugin propriétaire fournit le démarrage automatique, Start/Stop, l’état réel, l’adresse et l’identité de l’instance. Le même widget natif peut être intégré aux paramètres existants du plugin. La préférence est enregistrée par plugin/projet dans `mcp_lifecycle.json` ; sa modification s’applique à la prochaine initialisation du service. Start/Stop agissent immédiatement. Ouvrir l’assistant ne redémarre pas un serveur arrêté.
+
+Le nom annoncé contient le plugin, le projet et la version Unreal. `ue_editor.instance_info` fournit en lecture seule le PID, le fichier/dossier du projet, la version du moteur, sa racine d’installation et son dossier Engine. Aucun jeton n’est renvoyé par cette opération ni par l’état des paramètres. Les chemins sont informatifs et n’accordent aucun accès aux fichiers. Les instances protégées conservent leur authentification.

@@ -101,29 +101,42 @@ Service::Service(Json config, CyNativeHost callbacks) : host(callbacks) {
         if (codex != profiles.end()) std::rotate(profiles.begin(), codex, codex + 1);
     }
     save_profiles();
+    connection_file = std::filesystem::u8path(config.value("connection_file", std::string()));
+    connection_metadata = config.value("connection_metadata", Json::object());
+    const auto plugin_name = connection_metadata.value("plugin_display_name", connection_metadata.value("plugin", std::string("Cy Unreal MCP")));
+    const auto plugin_id = connection_metadata.value("plugin", plugin_name);
+    const auto project_name = connection_metadata.value("project_name", path_utf8(project.filename()));
+    server_name = plugin_name + (plugin_id == plugin_name ? std::string() : " [" + plugin_id + "]") + " - " + project_name;
+    if (connection_metadata.contains("engine_version")) server_name += " (UE " + connection_metadata.at("engine_version").get<std::string>() + ")";
+    if (connection_metadata.contains("pid")) server_name += " [PID " + connection_metadata.at("pid").dump() + "]";
+    for (auto& ch : server_name) if (static_cast<unsigned char>(ch) < 32) ch = ' ';
+    if (server_name.size() > 512) throw Error("InvalidOptions", "MCP instance name is too long");
+    mcp_auto_start = config.value("mcp_auto_start", true);
+    if (std::filesystem::exists(root / "mcp_lifecycle.json"))
+        mcp_auto_start = parse_json(text_file(root / "mcp_lifecycle.json")).at("auto_start").get<bool>();
     operations = registry();
     surface = make_surface(operations);
     McpServerOptions options;
     options.changes = changes;
     options.resources = surface->resources();
-    mcp = std::make_shared<McpServer>(*surface->tools(), "Cy Unreal MCP", options);
+    mcp = std::make_shared<McpServer>(*surface->tools(), server_name, options);
     // Unadvertised compatibility route: old tools/call IDs retain their schemas and policies.
     // New clients bootstrap only the gateway's five/six definitions.
-    if (surface->tools() != operations) legacy_mcp = std::make_shared<McpServer>(*operations, "Cy Unreal MCP", options);
-    connection_file = std::filesystem::u8path(config.value("connection_file", std::string()));
-    connection_metadata = config.value("connection_metadata", Json::object());
+    if (surface->tools() != operations) legacy_mcp = std::make_shared<McpServer>(*operations, server_name, options);
     const auto saved_access = root / "mcp_access.json";
     const auto profile = std::filesystem::exists(saved_access)
         ? parse_json(text_file(saved_access)) : Json{{"access_profile", config.value("mcp_access_profile", "free")}};
     access = chat_example::mcp_access_from_config(profile);
-    start_mcp();
+    if (mcp_auto_start) {
+        try { start_mcp(); } catch (...) { /* Keep chat/settings usable; report the listener error. */ }
+    }
 }
 Service::~Service() {
     stopping = true;
     { std::lock_guard lock(mutex); local_cancellation.cancel(); }
     if (mcp) mcp->cancel_all();
     if (legacy_mcp) legacy_mcp->cancel_all();
-    if (server) server->stop();
+    stop_mcp();
     local.reset();
 }
 Json Service::connection_info() {
@@ -134,37 +147,73 @@ Json Service::describe_mcp(LocalAccessSettings selected, const std::string& endp
     auto info = connection_metadata;
     info.update({{"url", endpoint}, {"token", credential}, {"version", cymcp::version}, {"sdk_commit", CYUE_SDK_COMMIT},
                  {"integration_version", CYUE_INTEGRATION_VERSION},
+                 {"server_name", server_name}, {"state", mcp_state}, {"running", !endpoint.empty()},
+                 {"auto_start", mcp_auto_start}, {"last_error", mcp_error},
                  {"native", true}, {"mcp_access_profile", access_id(selected)}, {"require_token", selected.require_token},
                  {"tool_gateway", surface->tools() != operations}, {"code_mode", tool_settings.value("code_mode", false)},
                  {"code_mode_compiled", ToolSurface::code_mode_compiled()}});
     return info;
 }
-void Service::start_mcp() {
+Json Service::mcp_status() {
     std::lock_guard lock(mcp_mutex);
-    if (server) return;
-    const auto selected = access.load();
-    const auto dispatch = [this](const Json& request, const CallContext& context) { return call(request, context); };
-    auto credential = selected.require_token ? random_token(32) : std::string{};
-    auto listener = selected.require_token ? std::make_unique<LocalHttpServer>(credential, dispatch)
-        : std::make_unique<LocalHttpServer>(LocalHttpServer::UnauthenticatedLoopback{}, dispatch);
-    auto endpoint = "http://127.0.0.1:" + std::to_string(listener->start()) + "/mcp";
-    if (!connection_file.empty()) write_json(connection_file, describe_mcp(selected, endpoint, credential));
-    url = std::move(endpoint);
-    token = std::move(credential);
-    server = std::move(listener);
+    auto info = describe_mcp(access.load(), url, "");
+    info.erase("token");
+    return info;
 }
-void Service::stop_mcp() {
+void Service::configure_mcp_auto_start(bool enabled) {
     std::lock_guard lock(mcp_mutex);
-    if (server) server->stop();
-    server.reset();
-    token.clear();
-    url.clear();
-    if (!connection_file.empty()) {
-        std::error_code ignored;
-        std::filesystem::remove(connection_file, ignored);
+    write_json(root / "mcp_lifecycle.json", {{"auto_start", enabled}});
+    mcp_auto_start = enabled; // Next service initialization; no implicit start or stop.
+    if (server && !connection_file.empty()) write_json(connection_file, describe_mcp(access.load(), url, token));
+}
+void Service::start_mcp() {
+    std::lock_guard lifecycle(mcp_lifecycle_mutex);
+    LocalAccessSettings selected;
+    { std::lock_guard lock(mcp_mutex); if (server) return; mcp_state = "starting"; mcp_error.clear(); selected = access.load(); }
+    try {
+        const auto dispatch = [this](const Json& request, const CallContext& context) { return call(request, context); };
+        auto credential = selected.require_token ? random_token(32) : std::string{};
+        auto listener = selected.require_token ? std::make_unique<LocalHttpServer>(credential, dispatch)
+            : std::make_unique<LocalHttpServer>(LocalHttpServer::UnauthenticatedLoopback{}, dispatch);
+        auto endpoint = "http://127.0.0.1:" + std::to_string(listener->start()) + "/mcp";
+        Json descriptor;
+        { std::lock_guard lock(mcp_mutex); descriptor = describe_mcp(selected, endpoint, credential); descriptor["state"] = "running"; }
+        if (!connection_file.empty()) write_json(connection_file, descriptor);
+        std::lock_guard lock(mcp_mutex);
+        url = std::move(endpoint); token = std::move(credential); server = std::move(listener);
+        mcp_state = "running"; mcp_published_connection = !connection_file.empty();
+    } catch (...) {
+        std::lock_guard lock(mcp_mutex);
+        mcp_state = "error"; mcp_error = "MCP listener could not start or publish its connection file.";
+        throw;
     }
 }
+void Service::stop_mcp() {
+    std::lock_guard lifecycle(mcp_lifecycle_mutex);
+    std::unique_ptr<LocalHttpServer> listener;
+    {
+        std::lock_guard lock(mcp_mutex);
+        listener = std::move(server); mcp_state = listener ? "stopping" : "stopped";
+        if (mcp_published_connection) {
+            // Delete only the descriptor this runtime published, never a directory or replacement file.
+            std::error_code ignored;
+            if (std::filesystem::is_regular_file(connection_file, ignored) && !std::filesystem::is_symlink(connection_file, ignored)) {
+                try {
+                    if (parse_json(text_file(connection_file)).value("url", std::string()) == url)
+                        std::filesystem::remove(connection_file, ignored);
+                } catch (...) { /* A replaced/invalid descriptor belongs to its writer. */ }
+            }
+        }
+        mcp_published_connection = false; token.clear(); url.clear();
+    }
+    // Never hold the status mutex while joining HTTP callbacks: instance info also reads status.
+    if (mcp) mcp->cancel_all();
+    if (legacy_mcp) legacy_mcp->cancel_all();
+    if (listener) listener->stop();
+    std::lock_guard lock(mcp_mutex); mcp_state = "stopped"; mcp_error.clear();
+}
 void Service::configure_mcp_access(LocalAccessSettings selected) {
+    std::lock_guard lifecycle(mcp_lifecycle_mutex);
     std::lock_guard lock(mcp_mutex);
     const auto previous = access.load();
     if (server && selected.require_token != previous.require_token)
@@ -361,6 +410,13 @@ std::shared_ptr<Registry> Service::registry(std::shared_ptr<Task> bound) {
             chat_registries.emplace_back(result, bound);
         }
     }
+    {
+        Operation instance; instance.name = "ue_instance_info";
+        instance.description = "Identify this Unreal MCP instance: owning plugin, project name/path, engine version and engine paths, PID and server state. Read-only host metadata; no credentials.";
+        instance.read_only = true;
+        instance.handler = [this](const auto&, const auto&) { return mcp_status(); };
+        result->add(std::move(instance));
+    }
     if (!bound) {
         Operation begin; begin.name = "ue_task_begin"; begin.description = "Create a private native SDK task for imports and generated files; no project assets are owned by it.";
         begin.handler = [this](const auto&, const auto& c) { auto t = task(c.principal); return Json{{"taskId", t->id}}; }; result->add(std::move(begin));
@@ -409,6 +465,8 @@ Json Service::call(const Json& j, const CallContext& c) {
 Json Service::command(const Json& j) {
     const auto action = j.at("action").get<std::string>();
     if (action == "info") return connection_info();
+    if (action == "mcp_status") return mcp_status();
+    if (action == "mcp_auto_start") { configure_mcp_auto_start(j.at("enabled").get<bool>()); return mcp_status(); }
     if (action == "mcp_stop") { stop_mcp(); return connection_info(); }
     if (action == "mcp_start") { start_mcp(); return connection_info(); }
     if (action == "mcp_access") {

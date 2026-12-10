@@ -91,7 +91,7 @@ void sync_tools(Registry& registry, McpClient& remote, Json& previous, const Can
     previous = tools;
 }
 
-void serve(McpClient& remote) {
+void serve(McpClient& remote, const std::string& name) {
     Registry registry(Policy::allow_all());
     auto feed = std::make_shared<ChangeFeed>();
     registry.set_change_feed(feed);
@@ -124,7 +124,7 @@ void serve(McpClient& remote) {
     options.changes = feed;
     options.page_size = 1000; // Retain the single-page catalogue for existing stdio clients.
     options.cache_ttl = std::chrono::milliseconds(0); // Relay refresh owns the TTL for legacy readers.
-    McpServer server(registry, "Cy Unreal MCP", options);
+    McpServer server(registry, name, options);
     server.serve_stdio(std::cin, std::cout);
 }
 
@@ -164,10 +164,10 @@ int run(const std::vector<std::string>& args) {
             throw Error("InvalidConnection", "Expected a native Unreal loopback endpoint");
         McpClient remote(url, info.value("token", std::string()));
         remote.connect();
-        if (!cli) serve(remote);
+        if (!cli) serve(remote, info.value("server_name", std::string("Cy Unreal MCP")));
         else if (action == "status") {
             Json instance = Json::object();
-            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit", "integration_version", "mcp_access_profile", "require_token", "tool_gateway", "code_mode", "code_mode_compiled"})
+            for (const auto* key : {"pid", "project", "plugin", "library", "version", "sdk_commit", "integration_version", "mcp_access_profile", "require_token", "tool_gateway", "code_mode", "code_mode_compiled", "server_name", "state", "running", "auto_start", "plugin_display_name", "plugin_version", "project_name", "project_file", "project_directory", "engine_version", "engine_root", "engine_directory"})
                 if (info.contains(key)) instance[key] = info.at(key);
             print({{"ok", true}, {"instance", instance}});
         } else if (action == "list") {
