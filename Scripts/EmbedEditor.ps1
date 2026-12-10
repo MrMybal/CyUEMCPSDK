@@ -115,12 +115,13 @@ public:
   F$($Prefix)MCPCoreModule::Get();
   if(!IsRunningCommandlet()) {
    I$($Prefix)AssistantModule::Get().StartupModule();
+   F$($Prefix)BridgeModule::Get().StartupModule();
    F$($Prefix)BridgeModule::Get().Start();
   }
  }
  void ShutdownModule() override {
   if(!IsRunningCommandlet()) I$($Prefix)AssistantModule::Get().ShutdownModule();
-  F$($Prefix)BridgeModule::Get().Stop();
+  F$($Prefix)BridgeModule::Get().ShutdownModule();
  }
 };
 IMPLEMENT_MODULE(F$($ModuleName)Module, $ModuleName)
@@ -140,7 +141,7 @@ public class $ModuleName : ModuleRules {
    throw new BuildException("$ModuleName is an optional Windows/Linux Editor module. Runtime modules must not depend on it.");
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity=false;
   PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine","Json"});
-  PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","KismetCompiler","BlueprintGraph","MainFrame","LevelEditor"});
+  PrivateDependencyModuleNames.AddRange(new[]{"UnrealEd","Slate","SlateCore","Settings","Projects","DesktopPlatform","ApplicationCore","InputCore","AssetRegistry","RenderCore","RHI","Kismet","KismetCompiler","BlueprintGraph","MainFrame","LevelEditor"});
   ConfigureSpecializedTools(Target);
   if(Target.Version.MajorVersion==4) PrivateDependencyModuleNames.Add("EditorStyle");
   bool HasMaterialEditor=File.Exists(Path.Combine(EngineDirectory,"Source/Editor/MaterialEditor/Public/MaterialEditingLibrary.h"));

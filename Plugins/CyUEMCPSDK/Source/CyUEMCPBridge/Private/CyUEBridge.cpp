@@ -19,6 +19,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeLock.h"
+#include "Misc/App.h"
+#include "Misc/EngineVersion.h"
+#include "PluginDescriptor.h"
 IMPLEMENT_MODULE(FCyUEBridgeModule, CyUEMCPBridge)
 namespace {
 struct FNativeCall {
@@ -141,6 +144,14 @@ bool FCyNativeRuntime::Start(FString& Error) {
     Metadata->SetNumberField(TEXT("pid"), FPlatformProcess::GetCurrentProcessId());
     Metadata->SetStringField(TEXT("project"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
     Metadata->SetStringField(TEXT("plugin"), Plugin->GetName());
+    Metadata->SetStringField(TEXT("plugin_display_name"), Plugin->GetDescriptor().FriendlyName.IsEmpty() ? Plugin->GetName() : Plugin->GetDescriptor().FriendlyName);
+    Metadata->SetStringField(TEXT("plugin_version"), Plugin->GetDescriptor().VersionName);
+    Metadata->SetStringField(TEXT("project_name"), FApp::GetProjectName());
+    Metadata->SetStringField(TEXT("project_file"), FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
+    Metadata->SetStringField(TEXT("project_directory"), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
+    Metadata->SetStringField(TEXT("engine_version"), FEngineVersion::Current().ToString());
+    Metadata->SetStringField(TEXT("engine_root"), FPaths::ConvertRelativePathToFull(FPaths::RootDir()));
+    Metadata->SetStringField(TEXT("engine_directory"), FPaths::ConvertRelativePathToFull(FPaths::EngineDir()));
     Metadata->SetStringField(TEXT("library"), FPaths::ConvertRelativePathToFull(Path));
     Config->SetObjectField(TEXT("connection_metadata"), Metadata);
     CyNativeHost Host{sizeof(CyNativeHost), 1, this, NativeInvoke}; char* NativeError = nullptr;
@@ -148,8 +159,8 @@ bool FCyNativeRuntime::Start(FString& Error) {
     if (NativeError) { Error = UTF8_TO_TCHAR(NativeError); Free(NativeError); }
     if (!Service) return false;
     auto Info = CyUEJson::Parse(Call(TEXT("{\"action\":\"info\"}")));
-    if (!Info || !Info->HasField(TEXT("mcp_access_profile"))) {
-        Error = TEXT("Native SDK with local MCP access profiles is required. Rebuild the native library."); return false;
+    if (!Info || !Info->HasField(TEXT("mcp_access_profile")) || !Info->HasField(TEXT("server_name")) || !Info->HasField(TEXT("auto_start"))) {
+        Error = TEXT("Native integration 0.7.4 with MCP lifecycle controls is required. Rebuild the native library."); return false;
     }
     FString SDKVersion, SDKCommit;
     Info->TryGetStringField(TEXT("version"), SDKVersion);
@@ -204,10 +215,11 @@ bool FCyUEBridgeModule::Start() {
     auto Candidate = MakeShared<FCyNativeRuntime, ESPMode::ThreadSafe>(); FString Error;
     if (!Candidate->Start(Error)) {
         UnregisterEditorTools();
+        StartupError = Error;
         UE_LOG(LogTemp, Error, TEXT("CyUEMCP: %s"), *Error);
         return false;
     }
-    Runtime = Candidate; return true;
+    Runtime = Candidate; StartupError.Empty(); return true;
 }
 void FCyUEBridgeModule::Stop() {
     if (Runtime) {

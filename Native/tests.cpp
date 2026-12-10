@@ -147,8 +147,11 @@ int main(int argc, char** argv) {
         auto escaped = client.call_tool("ue_task_export", {{"taskId", id}, {"path", path_utf8(source)}}); require(escaped.value("isError", false), "Refuse exports outside workspace");
         client.call_tool("ue_task_finish", {{"taskId", id}});
         require(!std::filesystem::exists(imported) && std::filesystem::exists(source) && std::filesystem::exists(kept), "Cleanup preserves original and exported files");
+        command(service, {{"action", "mcp_stop"}});
+        require(!command(service, {{"action", "mcp_status"}}).at("running").get<bool>(), "Listener stopped before opening chat");
         std::cerr << "create CyUI contexts\n";
         a = cyue_view_create(service, "{\"label\":\"A\"}", &error); b = cyue_view_create(service, "{\"label\":\"B\"}", &error); require(a && b, "Independent CyUI contexts");
+        require(!command(service, {{"action", "mcp_status"}}).at("running").get<bool>(), "Opening two chats does not restart a stopped listener");
         view(a, {{"action", "draft"}, {"text", "draft A"}}); view(b, {{"action", "draft"}, {"text", "draft B"}});
         int draws = 0;
         auto texture = [](void*, uint64_t, int, int, const unsigned char*) {};

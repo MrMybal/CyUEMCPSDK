@@ -21,7 +21,9 @@ struct Task {
 struct Service {
     CyNativeHost host{};
     std::filesystem::path root, project;
-    std::string token, url, version;
+    std::string token, url, version, server_name = "Cy Unreal MCP", mcp_state = "stopped", mcp_error;
+    bool mcp_auto_start = true, mcp_published_connection = false;
+    std::mutex mcp_lifecycle_mutex;
     std::atomic_bool stopping{false}, writes{false};
     std::mutex mutex;
     std::mutex mcp_mutex;
@@ -56,6 +58,8 @@ struct Service {
     Json call(const Json&, const CallContext&);
     Json command(const Json&);
     Json connection_info();
+    Json mcp_status();
+    void configure_mcp_auto_start(bool);
     Json describe_mcp(LocalAccessSettings, const std::string& endpoint, const std::string& credential) const;
     void start_mcp();
     void stop_mcp();

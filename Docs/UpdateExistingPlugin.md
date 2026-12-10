@@ -1,5 +1,7 @@
 # Mettre à jour un plugin Unreal déjà intégré
 
+Current MCP lifecycle, shared settings and instance identity: [Implementation074.md](Implementation074.md). Existing plugin migration prompt: [UpdatePlugins074.md](UpdatePlugins074.md).
+
 Pour migrer vers la version native actuelle, suivre [NativeEditorModule.md](NativeEditorModule.md)
 et [CPPMCPMigration.md](CPPMCPMigration.md). Commencer par la sauvegarde de la section 1
 et préserver les fonctions métier du plugin cible. Remplacer l'ancienne intégration par le module

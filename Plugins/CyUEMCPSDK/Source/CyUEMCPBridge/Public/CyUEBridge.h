@@ -4,6 +4,13 @@
 #include "CyUERegistry.h"
 #include "Modules/ModuleInterface.h"
 #include "Modules/ModuleManager.h"
+class SWidget;
+/** Public view model for the same MCP controls in every owning plugin. Never contains a token. */
+struct FCyUEMcpServerStatus {
+    bool Running = false, AutoStart = true;
+    FString State = TEXT("not_initialized"), Name, Url, LastError;
+    FString Plugin, ProjectName, ProjectFile, EngineVersion, EngineRoot, EngineDirectory;
+};
 /** One native SDK service per editor; views keep it alive through orderly shutdown. */
 class CYUEMCPBRIDGE_API FCyNativeRuntime : public TSharedFromThis<FCyNativeRuntime, ESPMode::ThreadSafe>
 {
@@ -34,10 +41,22 @@ public:
 class CYUEMCPBRIDGE_API FCyUEBridgeModule : public IModuleInterface
 {
     TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> Runtime;
+    FString StartupError;
+    bool bMcpSettingsPageEnabled = true;
+    TSharedPtr<SWidget> McpSettingsWidget;
 public:
     bool Start();
     void Stop();
-    virtual void ShutdownModule() override { Stop(); }
+    virtual void StartupModule() override;
+    virtual void ShutdownModule() override;
+    FCyUEMcpServerStatus GetMcpServerStatus() const;
+    bool SetMcpAutoStart(bool Enabled);
+    bool StartMcpServer();
+    bool StopMcpServer();
+    TSharedRef<SWidget> CreateMcpSettingsWidget();
+    void SetMcpSettingsPageEnabled(bool Enabled);
+    void RegisterMcpSettingsPage();
+    void UnregisterMcpSettingsPage();
     FString GetConnectionFile() const { return Runtime ? Runtime->ConnectionFile : FString(); }
     TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> GetRuntime() const { return Runtime; }
     static FCyUEBridgeModule& Get() { return FModuleManager::LoadModuleChecked<FCyUEBridgeModule>("CyUEMCPBridge"); }

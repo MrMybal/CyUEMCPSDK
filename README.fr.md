@@ -1,8 +1,10 @@
-# CyUEMCPSDK 0.7.3
+# CyUEMCPSDK 0.7.4
 
 [English](README.md) · [Manuel français](Documentation/Documentation.html#/fr/overview) · [English manual](Documentation/Documentation.html#/en/overview)
+[Guide d’intégration 0.7.4 et réglages MCP communs](Docs/Implementation074.md) · [Prompt de mise à jour des plugins](Docs/UpdatePlugins074.md)
 
-CyUEMCPSDK intègre **CyMCPSDK 0.8.0 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.3**.
+
+CyUEMCPSDK intègre **CyMCPSDK 0.8.0 et l’interface native CyUI Chat Lab** dans Unreal Editor sous Windows x64 et Linux x86_64. Les deux hôtes réutilisent les pages officielles Providers, Local MCP, Logs et Help, le Markdown et les pièces jointes. Une commande Unreal capture la vue active, l’éditeur Blueprint ou une autre fenêtre de l’éditeur. La version de l’intégration reste **0.7.4**.
 
 Commencez par la [prise en main hors ligne](Documentation/Documentation.html#/fr/quickstart), suivez le [tutoriel de capture](Documentation/Documentation.html#/fr/capture), ou consultez le [dépannage](Documentation/Documentation.html#/fr/troubleshooting). Téléchargez/copiez le dossier `Documentation/` complet et ouvrez `Documentation.html` directement : l’affichage de fichier GitHub n’exécute pas le lecteur. Le manuel utilise **CyDoc 0.2.0** et possède deux éditions complètes anglaise et française. Dans l’assistant, **F1 → Open full manual** ouvre la copie voisine de la bibliothèque native propriétaire. Les guides sources détaillés ci-dessous conservent leurs adresses.
 

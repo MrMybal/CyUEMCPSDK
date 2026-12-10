@@ -1,6 +1,6 @@
 # CyUEMCPSDK architecture
 
-CyUEMCPSDK 0.7.3 runs the CyMCPSDK 0.8.0 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version, both upstream revisions and the statically linked curl library in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` on Windows or `libCyUEModel.so` on Linux from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
+CyUEMCPSDK 0.7.4 runs the CyMCPSDK 0.8.0 service and the official CyUI Chat Lab inside Unreal Editor. The native build records the integration version, both upstream revisions and the statically linked curl library in `Resources/Native/Versions.json`. The Editor bridge loads `CyUEModel.dll` on Windows or `libCyUEModel.so` on Linux from the owning plugin and checks the C ABI before startup. [SDK build and provenance](SDK070.md)
 
 ## Modules and host integration
 

@@ -3,7 +3,7 @@ public class CyUEMCPBridge : ModuleRules {
  public CyUEMCPBridge(ReadOnlyTargetRules Target) : base(Target) {
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity=false;
   PublicDependencyModuleNames.AddRange(new string[]{"Core","CoreUObject","Engine","Json","CyUEMCPCore"});
-  PrivateDependencyModuleNames.AddRange(new string[]{"Projects","UnrealEd","AssetRegistry","BlueprintGraph","KismetCompiler"});
+  PrivateDependencyModuleNames.AddRange(new string[]{"Projects","UnrealEd","Slate","SlateCore","Settings","AssetRegistry","BlueprintGraph","KismetCompiler"});
   ConfigureSpecializedTools(Target);
   bool HasMaterialEditor=System.IO.File.Exists(System.IO.Path.Combine(EngineDirectory,"Source/Editor/MaterialEditor/Public/MaterialEditingLibrary.h"));
   PrivateDefinitions.Add("CYUE_WITH_MATERIAL_EDITOR="+(HasMaterialEditor?"1":"0"));
