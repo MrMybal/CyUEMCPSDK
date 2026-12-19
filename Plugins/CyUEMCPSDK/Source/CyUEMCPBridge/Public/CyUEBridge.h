@@ -5,6 +5,7 @@
 #include "Modules/ModuleInterface.h"
 #include "Modules/ModuleManager.h"
 class SWidget;
+struct FSlateBrush;
 /** Public view model for the same MCP controls in every owning plugin. Never contains a token. */
 struct FCyUEMcpServerStatus {
     bool Running = false, AutoStart = true;
@@ -44,6 +45,7 @@ class CYUEMCPBRIDGE_API FCyUEBridgeModule : public IModuleInterface
     FString StartupError;
     bool bMcpSettingsPageEnabled = true;
     TSharedPtr<SWidget> McpSettingsWidget;
+    TWeakPtr<FSlateBrush> PluginIcon;
 public:
     bool Start();
     void Stop();
@@ -53,6 +55,7 @@ public:
     bool SetMcpAutoStart(bool Enabled);
     bool StartMcpServer();
     bool StopMcpServer();
+    TSharedPtr<FSlateBrush> GetPluginIcon();
     TSharedRef<SWidget> CreateMcpSettingsWidget();
     void SetMcpSettingsPageEnabled(bool Enabled);
     void RegisterMcpSettingsPage();

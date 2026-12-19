@@ -78,6 +78,7 @@ class SCyNativeAssistant : public SLeafWidget
     TSharedPtr<FCyNativeRuntime, ESPMode::ThreadSafe> Runtime;
     void* View = nullptr;
     TMap<uint64, TSharedPtr<FCyTexture>> Textures;
+    TSharedPtr<FSlateBrush> PluginIcon;
     TArray<FCyDraw> Draws;
     FCyAssistantContext Context;
     TFunction<FCyAssistantContext()> Resolver;
@@ -161,7 +162,9 @@ public:
         Context = Args._Context; Resolver = Args._Resolver;
         if (!FCyUEBridgeModule::Get().Start()) return;
         Runtime = FCyUEBridgeModule::Get().GetRuntime();
+        PluginIcon = FCyUEBridgeModule::Get().GetPluginIcon();
         auto Initial = MakeShared<FJsonObject>(); Initial->SetBoolField(TEXT("automatic"), Context.AutomaticConnection);
+        Initial->SetBoolField(TEXT("plugin_icon"), PluginIcon.IsValid());
         FTCHARToUTF8 InitialJSON(*CyUEJson::Stringify(Initial));
         char* Error = nullptr; View = Runtime->CreateView(Runtime->Service, InitialJSON.Get(), &Error);
         if (Error) { UE_LOG(LogTemp, Error, TEXT("CyUI: %s"), UTF8_TO_TCHAR(Error)); Runtime->Free(Error); }
@@ -191,7 +194,9 @@ public:
     }
     int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override {
         for (const auto& Draw : Draws) {
-            auto Texture = Textures.Find(Draw.Texture); if (!Texture) continue;
+            const auto* Texture = Textures.Find(Draw.Texture);
+            const FSlateBrush* Brush = Draw.Texture == CY_NATIVE_PLUGIN_ICON_TEXTURE ? PluginIcon.Get() : (Texture ? &(*Texture)->Brush : nullptr);
+            if (!Brush) continue;
             auto Min = Geometry.LocalToAbsolute(FVector2D(Draw.Clip.Left, Draw.Clip.Top)); auto Max = Geometry.LocalToAbsolute(FVector2D(Draw.Clip.Right, Draw.Clip.Bottom));
             Out.PushClip(FSlateClippingZone(FSlateRect(Min.X, Min.Y, Max.X, Max.Y)));
             TArray<FSlateVertex> Verts; TArray<SlateIndex> Indices; Verts.Reserve(Draw.Vertices.Num()); Indices.Reserve(Draw.Vertices.Num());
@@ -199,7 +204,7 @@ public:
                 const FColor Color(V.rgba & 255, (V.rgba >> 8) & 255, (V.rgba >> 16) & 255, (V.rgba >> 24) & 255);
                 Indices.Add(SlateIndex(Verts.Num())); Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Geometry.GetAccumulatedRenderTransform(), FCyUIVector(V.x, V.y), FCyUIVector(V.u, V.v), Color));
             }
-            FSlateDrawElement::MakeCustomVerts(Out, Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle((*Texture)->Brush), Verts, Indices, nullptr, 0, 0); Out.PopClip();
+            FSlateDrawElement::MakeCustomVerts(Out, Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush), Verts, Indices, nullptr, 0, 0); Out.PopClip();
         }
         return Layer + 1;
     }

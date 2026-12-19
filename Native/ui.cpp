@@ -222,13 +222,14 @@ struct View {
     Service& service;
     ImGuiContext* imgui = nullptr;
     Json context, events = Json::array(), last_capture = Json::object(), capture_control = Json::object();
+    const bool has_plugin_icon;
     std::vector<std::unique_ptr<Entry>> entries;
     std::map<uint64_t, Texture> textures;
     std::set<uint64_t> font_textures;
     uint64_t selected = 0, next_id = 1, frame_number = 0;
     std::vector<CyNativeVertex> vertices;
     std::vector<uint32_t> indices;
-    explicit View(Service& owner, Json host) : service(owner), context(std::move(host)) {
+    explicit View(Service& owner, Json host) : service(owner), context(std::move(host)), has_plugin_icon(context.value("plugin_icon", false)) {
         ensure_device(); auto* previous = ImGui::GetCurrentContext(); imgui = ImGui::CreateContext(); ImGui::SetCurrentContext(previous); ContextScope scope(imgui);
         auto& io = ImGui::GetIO(); io.IniFilename = nullptr; io.LogFilename = nullptr;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures; io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -359,11 +360,21 @@ struct View {
         const auto provider = state.provider_id + (state.model.empty() ? "" : " / " + state.model);
         const float left = footer->Columns[0].WorkMinX + size + ImGui::CalcTextSize(provider.c_str()).x + cyui::dp(120);
         const float right = position.x - style.ItemSpacing.x;
-        const float center = (panel->Pos.x + panel->Size.x * .5f) - text.x * .5f;
-        if (right - left >= text.x) {
-            const ImVec2 at{std::clamp(center, left, right - text.x), position.y + style.FramePadding.y};
+        const float available = right - left;
+        const float icon = size - cyui::dp(4);
+        const float gap = style.ItemInnerSpacing.x;
+        const bool show_version = available >= text.x;
+        const bool show_icon = has_plugin_icon && available >= icon + (show_version ? gap + text.x : 0.f);
+        if (show_version || show_icon) {
+            const float group = (show_version ? text.x : 0.f) + (show_icon ? icon : 0.f) + (show_icon && show_version ? gap : 0.f);
+            float x = std::clamp(panel->Pos.x + (panel->Size.x - group) * .5f, left, right - group);
             panel->DrawList->PushClipRect(panel->InnerClipRect.Min, panel->InnerClipRect.Max, false);
-            panel->DrawList->AddText(at, cyui::palette().textFaint, version.c_str());
+            if (show_icon) {
+                const float y = position.y + (size - icon) * .5f;
+                panel->DrawList->AddImage(CY_NATIVE_PLUGIN_ICON_TEXTURE, {x, y}, {x + icon, y + icon});
+                x += icon + gap;
+            }
+            if (show_version) panel->DrawList->AddText({x, position.y + style.FramePadding.y}, cyui::palette().textFaint, version.c_str());
             panel->DrawList->PopClipRect();
         }
         // A transparent button-sized host surface occupies only the unused space
@@ -395,7 +406,9 @@ struct View {
         for (const auto* list : data->CmdLists) {
             vertices.clear(); for (const auto& v : list->VtxBuffer) vertices.push_back({v.pos.x, v.pos.y, v.uv.x, v.uv.y, v.col});
             for (const auto& c : list->CmdBuffer) {
-                if (c.UserCallback) continue; const uint64_t id = c.GetTexID(); if (id && !font_textures.contains(id)) upload_resource(id, texture, user);
+                if (c.UserCallback) continue;
+                const uint64_t id = c.GetTexID();
+                if (id && id != CY_NATIVE_PLUGIN_ICON_TEXTURE && !font_textures.contains(id)) upload_resource(id, texture, user);
                 indices.clear(); for (unsigned n = 0; n < c.ElemCount; ++n) indices.push_back(list->IdxBuffer[c.IdxOffset + n] + c.VtxOffset);
                 CyNativeDraw draw{vertices.data(), static_cast<uint32_t>(vertices.size()), indices.data(), static_cast<uint32_t>(indices.size()), id, c.ClipRect.x, c.ClipRect.y, c.ClipRect.z, c.ClipRect.w}; sink(user, &draw);
             }

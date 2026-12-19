@@ -1,9 +1,14 @@
 #include "CyUEBridge.h"
+#include "Brushes/SlateDynamicImageBrush.h"
 #include "ISettingsModule.h"
 #include "Interfaces/IPluginManager.h"
+#include "Misc/Paths.h"
 #include "PluginDescriptor.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -53,16 +58,37 @@ bool FCyUEBridgeModule::StopMcpServer() {
     const bool Ok = Reply && !Reply->HasField(TEXT("error"));
     StartupError = Ok ? FString() : TEXT("Cannot stop MCP server."); return Ok;
 }
+TSharedPtr<FSlateBrush> FCyUEBridgeModule::GetPluginIcon() {
+    if (auto Icon = PluginIcon.Pin()) return Icon;
+    // EmbedEditor resolves this to the owning plugin, whose artwork is optional.
+    auto Plugin = IPluginManager::Get().FindPlugin(TEXT("CyUEMCPSDK"));
+    if (!Plugin) return nullptr;
+    const FString Path = Plugin->GetBaseDir() / TEXT("Resources/Icon128.png");
+    if (!FPaths::FileExists(Path)) return nullptr;
+    auto Icon = MakeShared<FSlateDynamicImageBrush>(FName(*Path), FVector2D(40, 40));
+    PluginIcon = Icon;
+    return Icon;
+}
 TSharedRef<SWidget> FCyUEBridgeModule::CreateMcpSettingsWidget() {
+    TSharedRef<SWidget> Logo = SNullWidget::NullWidget;
+    if (auto Icon = GetPluginIcon()) {
+        Logo = SNew(SBox).Padding(FMargin(0, 0, 12, 0))
+            [ SNew(SImage).Image_Lambda([Icon]() -> const FSlateBrush* { return Icon.Get(); }) ];
+    }
     return SNew(SBorder).Padding(12)
     [ SNew(SVerticalBox)
       + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-      [ SNew(SCheckBox)
-        .IsChecked_Lambda([this] { return GetMcpServerStatus().AutoStart ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-        .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { SetMcpAutoStart(State == ECheckBoxState::Checked); })
-        [ SNew(STextBlock).Text(NSLOCTEXT("CyMCPSettings", "AutoStart", "Start MCP automatically with the Editor")) ] ]
-      + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-      [ SNew(STextBlock).Text(NSLOCTEXT("CyMCPSettings", "NextLaunch", "This preference applies at the next launch. Start and Stop act immediately; the assistant stays available.")) .AutoWrapText(true) ]
+      [ SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ Logo ]
+        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+        [ SNew(SVerticalBox)
+          + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+          [ SNew(SCheckBox)
+            .IsChecked_Lambda([this] { return GetMcpServerStatus().AutoStart ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { SetMcpAutoStart(State == ECheckBoxState::Checked); })
+            [ SNew(STextBlock).Text(NSLOCTEXT("CyMCPSettings", "AutoStart", "Start MCP automatically with the Editor")) ] ]
+          + SVerticalBox::Slot().AutoHeight()
+          [ SNew(STextBlock).Text(NSLOCTEXT("CyMCPSettings", "NextLaunch", "This preference applies at the next launch. Start and Stop act immediately; the assistant stays available.")).AutoWrapText(true) ] ] ]
       + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
       [ SNew(SHorizontalBox)
         + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)

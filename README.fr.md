@@ -8,10 +8,9 @@
       <a href="README.md">English</a> · <a href="README.fr.md">Français</a>
     </td>
     <td width="400" align="center" valign="middle">
-      <strong>Unreal Editor</strong><br>
-      <sub>UE 4.27 · 5.2–5.8</sub><br><br>
-      <a href="#installation">Installation</a><br>
-      <a href="#sources">Compiler le SDK</a>
+      <a href="assets/branding/cyuemcpsdk-logo-orange-v2.svg"><img src="assets/branding/cyuemcpsdk-logo-orange-v2.png" alt="CyUEMCPSDK" width="128" height="128"></a><br>
+      <sub>Unreal Editor · UE 4.27 · 5.2–5.8</sub><br>
+      <a href="#installation">Installation</a> · <a href="#sources">Compiler le SDK</a>
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence du SDK</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>

@@ -19,6 +19,8 @@ typedef int (*CyNativeCancelled)(void*);
 typedef int (*CyNativeInvoke)(void*, const char* operation, const char* parameters,
     const char* workspace, const char* request_id, CyNativeCancelled, void*, char* output, uint32_t capacity);
 typedef void (*CyNativeTexture)(void*, uint64_t id, int width, int height, const unsigned char* rgba);
+/* Host-owned brush, only emitted when the view opts in with "plugin_icon". */
+#define CY_NATIVE_PLUGIN_ICON_TEXTURE (UINT64_MAX - 1)
 typedef struct CyNativeVertex { float x, y, u, v; uint32_t rgba; } CyNativeVertex;
 typedef struct CyNativeDraw {
     const CyNativeVertex* vertices; uint32_t vertex_count;

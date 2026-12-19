@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254" role="img" aria-labelledby="title">
+  <title id="title">CyUEMCPSDK</title>
+  <circle cx="627" cy="627" r="626" fill="#F28A2E"/>
+  <g fill="#FFC27D">
+    <path d="M239 257 798 632 732 147 M1084 495 798 632 972 717 M704 1105 798 632 153 812"
+          fill="none" stroke="#FFC27D" stroke-width="17" stroke-linejoin="round"/>
+    <circle cx="798" cy="632" r="52"/>
+    <circle cx="239" cy="257" r="34"/>
+    <circle cx="732" cy="147" r="47"/>
+    <circle cx="1084" cy="495" r="42"/>
+    <circle cx="972" cy="717" r="31"/>
+    <circle cx="704" cy="1105" r="36"/>
+    <circle cx="153" cy="812" r="48"/>
+  </g>
+  <g fill="#FFF">
+    <path d="M900 392
+             C832 316 735 268.5 630 268.5
+             C427 268.5 268 428 268 633
+             C268 838 428 999.5 631 999.5
+             C738 999.5 835 953 905 876.5
+             L843.5 814.7
+             C790 875 714 911 630 911
+             C477 911 358 788 358 633
+             C358 478 477 358.5 630 358.5
+             C713 358.5 783 395 835.5 455.5Z"/>
+    <path d="M450.5 482.5H535.5L627.5 623.5 720.5 482.5H805L664 692.5V844.5H590.5V692.5Z"/>
+  </g>
+</svg>
