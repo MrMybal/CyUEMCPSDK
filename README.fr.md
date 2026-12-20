@@ -14,8 +14,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence du SDK</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="Docs/Implementation074.md"><strong>0.7.4</strong></a><br><strong>SOURCES</strong></p>
-      <p><a href="https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3"><strong>Télécharger 0.7.3</strong></a><br><sub>Windows x64</sub></p>
+      <p><sub>Version</sub><br><a href="Docs/Implementation074.md"><strong>0.7.4</strong></a><br><strong>PUBLIÉE</strong></p>
+      <p><a href="https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4"><strong>Télécharger 0.7.4</strong></a><br><sub>Windows x64</sub></p>
     </td>
   </tr>
 </table>
@@ -25,7 +25,7 @@
 
 CyUEMCPSDK permet aux développeurs de plugins Unreal de rendre leurs outils C++ accessibles depuis un chat intégré à l’éditeur et depuis des clients externes via le **Model Context Protocol (MCP)**. Les deux utilisent les mêmes opérations et les mêmes permissions. MCP peut aussi fonctionner seul.
 
-> **La version 0.7.4 est disponible en code source.** Elle ajoute les commandes MCP de chaque plugin aux paramètres du projet et permet d’identifier l’éditeur qui traite les requêtes. Les [archives Windows](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3) sont en **0.7.3**. Voir les [nouveautés](Docs/Implementation074.md) et les [limites connues](Docs/Compatibility.md).
+> **Nouveautés de la 0.7.4** · Démarrez ou arrêtez MCP pour chaque plugin dans les paramètres du projet. Vérifiez quel éditeur traite vos requêtes et continuez à utiliser le chat quand le serveur MCP est arrêté. [Notes de version](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4) · [Limites connues](Docs/Compatibility.md)
 
 [![Le Chat Lab autonome affiche la démonstration Markdown hors ligne avec un extrait de C++ et un tableau](Documentation/DocData/assets/chat-lab-fr.png)](Documentation/DocData/assets/chat-lab-fr.png)
 
@@ -48,7 +48,7 @@ Pour poser une question sur un graphe, activez l’éditeur de Blueprint ou de m
 
 ### Installer les plugins de référence sous Windows
 
-1. [Téléchargez le ZIP 0.7.3](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3) correspondant à votre version du moteur. Les archives Windows x64 couvrent **UE 4.27 et 5.2 à 5.8**. Les [empreintes SHA-256](https://github.com/MrMybal/CyUEMCPSDK/releases/download/v0.7.3/SHA256SUMS.txt) sont disponibles avec les archives.
+1. [Téléchargez le ZIP 0.7.4](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4) correspondant à votre version du moteur. Les archives Windows x64 couvrent **UE 4.27 et 5.2 à 5.8**. Vérifiez l’empreinte de votre archive dans [SHA256SUMS.txt](https://github.com/MrMybal/CyUEMCPSDK/releases/download/v0.7.4/SHA256SUMS.txt).
 2. Fermez Unreal, sauvegardez les éventuels plugins existants et extrayez **les deux dossiers** `CyUEMCPSDK/` et `CyUEMCP/` dans le dossier `Plugins/` du projet. Conservez les dossiers `Content/`, `Config/` et `Saved/` du projet.
 3. Activez **Cy Unreal MCP** (`CyUEMCP`) dans la fenêtre des plugins, puis redémarrez l’éditeur. Le plugin de référence démarre le serveur MCP local. Pour le chat, ouvrez l’assistant depuis votre plugin ou [compilez la démo](#sources).
 
@@ -164,6 +164,7 @@ Cet index renvoie aux textes complets. Conservez tout le dossier `Documentation/
 | [Dear ImGui](https://github.com/ocornut/imgui) · [MD4C](https://github.com/mity/md4c) · [miniz](https://github.com/richgel999/miniz) | [MIT (ImGui)](Plugins/CyUEMCPSDK/LICENCES/DearImGui-MIT.txt) · [MIT (MD4C)](Plugins/CyUEMCPSDK/LICENCES/MD4C-MIT.txt) · [MIT (miniz)](Plugins/CyUEMCPSDK/LICENCES/Miniz.txt) | Contrôles, Markdown et documents compressés. |
 | [Lexilla, Scintilla, SciTE](https://www.scintilla.org/) | [Lexilla](Plugins/CyUEMCPSDK/LICENCES/Lexilla.txt) · [Scintilla](Plugins/CyUEMCPSDK/LICENCES/Scintilla.txt) · [SciTE](Plugins/CyUEMCPSDK/LICENCES/SciTE-Properties.txt) | Coloration du code et définitions de langages. |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | [SIL OFL 1.1](Plugins/CyUEMCPSDK/LICENCES/JetBrainsMono-OFL.txt) | Police intégrée pour le code. |
+| [ProggyClean](https://github.com/bluescan/proggyfonts) · [ProggyForever](https://github.com/ocornut/proggyforever) | [MIT (ProggyClean)](Plugins/CyUEMCPSDK/LICENCES/ProggyClean-MIT.txt) · [MIT (ProggyForever)](Plugins/CyUEMCPSDK/LICENCES/ProggyForever-MIT.txt) | Polices intégrées à Dear ImGui. |
 | [QuickJS-NG 0.18.0](https://github.com/quickjs-ng/quickjs) | [MIT](Plugins/CyUEMCPSDK/LICENCES/QuickJS-NG-MIT.txt) | Moteur JavaScript facultatif de Code Mode. |
 | [CyInsightLib 0.1.1](https://github.com/MrMybal/CyInsightLib) | [MIT](Plugins/CyUEMCPSDK/LICENCES/CyInsightLib-MIT.txt) | Bibliothèque partagée des versions avec traçage. |
 | [SDL 3.4.2](https://github.com/libsdl-org/SDL/tree/release-3.4.2) · [ImGui SDL3](https://github.com/ocornut/imgui/tree/master/backends) | [zlib](Plugins/CyUEMCPSDK/LICENCES/SDL3-zlib.txt) · [MIT](Plugins/CyUEMCPSDK/LICENCES/ImGuiSDL3-MIT.txt) | Fenêtres, presse-papiers et dialogues sous Linux. |

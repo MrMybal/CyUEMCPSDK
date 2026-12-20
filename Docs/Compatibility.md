@@ -1,8 +1,8 @@
 # Compatibility and release packages
 
-CyUEMCPSDK 0.7.3 targets **Windows x64 and Linux x86_64 Editor** with CyMCPSDK 0.8.0 and CyUI 1.3.0. Code Mode and the on-demand documentation index are enabled by the Unreal host preset; documents remain lazy. Explicit host configuration can disable either.
+The [CyUEMCPSDK 0.7.4 release](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4) includes prebuilt **Windows x64 Unreal Editor modules** and native host libraries for Windows x64 and Linux x86_64. It uses CyMCPSDK 0.8.0 and CyUI 1.3.0. The Unreal host enables Code Mode and the documentation index by default. Documents load on demand. You can disable either feature in the host configuration.
 
-The local 0.7.3 release build compiles and packages the eight installed Windows engines (4.27 and 5.2–5.8), using the official build scripts without GitHub Actions. Native suites pass on Windows (23), Linux (24), and a Windows build without Code Mode (21). UE 5.3 checks include default activation, regression tools, Python-disabled coverage, Code Mode API chaining and the official Chat Lab round trip. See [0.7.3 release validation](Release073.md) and [0.8.0 integration options](SDK080.md).
+Choose the ZIP matching your engine. The Windows packages were built with UE 4.27.2, 5.2.1, 5.3.2, 5.4.4, 5.5.4, 5.6.1, 5.7.4 and 5.8.4. Each contains the two reference plugins, their C++ sources, the offline manual and a file inventory. See the [earlier 0.7.4 validation](Validation074.md), [integration guide](Implementation074.md) and [0.8.0 integration options](SDK080.md).
 
 Linux Unreal Editor compilation and desktop clipboard/dialog validation remain pending. The ELF requires glibc 2.38+ and OpenSSL 3. UE 5.0 and 5.1 are not installed locally. [Linux build and validation limits](LinuxEditor.md)
 

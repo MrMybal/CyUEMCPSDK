@@ -14,8 +14,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>SDK license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="Docs/Implementation074.md"><strong>0.7.4</strong></a><br><strong>SOURCE</strong></p>
-      <p><a href="https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3"><strong>Download 0.7.3</strong></a><br><sub>Windows x64</sub></p>
+      <p><sub>Version</sub><br><a href="Docs/Implementation074.md"><strong>0.7.4</strong></a><br><strong>RELEASE</strong></p>
+      <p><a href="https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4"><strong>Download 0.7.4</strong></a><br><sub>Windows x64</sub></p>
     </td>
   </tr>
 </table>
@@ -25,7 +25,7 @@
 
 CyUEMCPSDK lets Unreal plugin developers expose their C++ tools to a chat panel inside the editor and to external clients through the **Model Context Protocol (MCP)**. Both use the same operations and permissions. You can also use MCP on its own.
 
-> **0.7.4 is available from source.** It adds per-plugin MCP controls in Project Settings and identifies the editor handling each request. The [Windows downloads](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3) are **0.7.3**. See [what changed](Docs/Implementation074.md) and [known limitations](Docs/Compatibility.md).
+> **New in 0.7.4** · Start or stop MCP for each plugin in Project Settings. Check which editor is handling your requests, and keep chatting while the MCP server is stopped. [Release notes](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4) · [Known limitations](Docs/Compatibility.md)
 
 [![The standalone Chat Lab showing the offline Markdown demo, a C++ snippet and a table](Documentation/DocData/assets/chat-lab-en.png)](Documentation/DocData/assets/chat-lab-en.png)
 
@@ -48,7 +48,7 @@ For a visual question, activate a Blueprint or Material editor, return to the ch
 
 ### Install the reference plugins on Windows
 
-1. [Download the 0.7.3 ZIP](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.3) matching your engine build. Windows x64 packages cover **UE 4.27 and 5.2 through 5.8**. The release includes [SHA-256 checksums](https://github.com/MrMybal/CyUEMCPSDK/releases/download/v0.7.3/SHA256SUMS.txt).
+1. [Download the 0.7.4 ZIP](https://github.com/MrMybal/CyUEMCPSDK/releases/tag/v0.7.4) for your version of Unreal Engine. The Windows x64 packages cover **UE 4.27 and 5.2 through 5.8**. Check your archive against [SHA256SUMS.txt](https://github.com/MrMybal/CyUEMCPSDK/releases/download/v0.7.4/SHA256SUMS.txt).
 2. Close Unreal, back up any existing plugin folders and extract **both** `CyUEMCPSDK/` and `CyUEMCP/` into your project’s `Plugins/` directory. Keep your project’s `Content/`, `Config/` and `Saved/` folders.
 3. Enable **Cy Unreal MCP** (`CyUEMCP`) in the Plugins window and restart the editor. The reference plugin starts the local MCP server. For chat, use your plugin’s entry point or [build the demo](#source).
 
@@ -164,6 +164,7 @@ This index links to the full terms. Keep the complete `Documentation/` folder wi
 | [Dear ImGui](https://github.com/ocornut/imgui) · [MD4C](https://github.com/mity/md4c) · [miniz](https://github.com/richgel999/miniz) | [MIT (ImGui)](Plugins/CyUEMCPSDK/LICENCES/DearImGui-MIT.txt) · [MIT (MD4C)](Plugins/CyUEMCPSDK/LICENCES/MD4C-MIT.txt) · [MIT (miniz)](Plugins/CyUEMCPSDK/LICENCES/Miniz.txt) | Widgets, Markdown and compressed documents. |
 | [Lexilla, Scintilla, SciTE](https://www.scintilla.org/) | [Lexilla](Plugins/CyUEMCPSDK/LICENCES/Lexilla.txt) · [Scintilla](Plugins/CyUEMCPSDK/LICENCES/Scintilla.txt) · [SciTE](Plugins/CyUEMCPSDK/LICENCES/SciTE-Properties.txt) | Code highlighting and language definitions. |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | [SIL OFL 1.1](Plugins/CyUEMCPSDK/LICENCES/JetBrainsMono-OFL.txt) | Embedded code font. |
+| [ProggyClean](https://github.com/bluescan/proggyfonts) · [ProggyForever](https://github.com/ocornut/proggyforever) | [MIT (ProggyClean)](Plugins/CyUEMCPSDK/LICENCES/ProggyClean-MIT.txt) · [MIT (ProggyForever)](Plugins/CyUEMCPSDK/LICENCES/ProggyForever-MIT.txt) | Fonts embedded in Dear ImGui. |
 | [QuickJS-NG 0.18.0](https://github.com/quickjs-ng/quickjs) | [MIT](Plugins/CyUEMCPSDK/LICENCES/QuickJS-NG-MIT.txt) | Optional JavaScript engine for Code Mode. |
 | [CyInsightLib 0.1.1](https://github.com/MrMybal/CyInsightLib) | [MIT](Plugins/CyUEMCPSDK/LICENCES/CyInsightLib-MIT.txt) | Shared library for instrumented builds only. |
 | [SDL 3.4.2](https://github.com/libsdl-org/SDL/tree/release-3.4.2) · [ImGui SDL3](https://github.com/ocornut/imgui/tree/master/backends) | [zlib](Plugins/CyUEMCPSDK/LICENCES/SDL3-zlib.txt) · [MIT](Plugins/CyUEMCPSDK/LICENCES/ImGuiSDL3-MIT.txt) | Linux window, clipboard and dialog support. |
